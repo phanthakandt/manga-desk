@@ -33,7 +33,7 @@ h2{font-size:16px;margin:16px 0 6px;font-weight:700}aside>h2:first-child{margin-
 .row{display:flex;flex-wrap:wrap;gap:6px}
 label.s{display:grid;grid-template-columns:86px 1fr;align-items:center;min-height:44px}
 input[type=range]{width:100%;height:32px;accent-color:var(--ink)}
-aside p{margin:6px 0;font-size:15px}#model button:nth-child(n+7){order:-1}#poses{max-height:204px;overflow-y:auto;padding:3px}
+aside p{margin:6px 0;font-size:15px}#model button:first-child{order:1}#poses{max-height:204px;overflow-y:auto;padding:3px}
 input[type=text]{font:inherit;flex:1 1 130px;min-height:44px;padding:0 10px;border:2px solid var(--ink);border-radius:6px;background:#fff;color:var(--ink)}#ward,#pset{margin-top:8px}#ward .w{display:flex}#ward .w button:first-child{border-radius:6px 0 0 6px}#ward .w button:last-child{border-radius:0 6px 6px 0;margin-left:-2px}
 .big{width:100%;font-weight:700;margin-top:6px}
 @media(max-width:820px){body{grid-template:auto minmax(0,1fr) minmax(190px,34%)/minmax(0,1fr)}aside{border-left:0;border-top:2px solid var(--ink)}h1{font-size:19px;flex:1 1 60%;order:-2}#save{order:-1}header{padding:8px 12px;gap:6px}header button{padding:0 9px;font-size:15px}}
@@ -59,7 +59,7 @@ input[type=text]{font:inherit;flex:1 1 130px;min-height:44px;padding:0 10px;bord
 <label class="s" for="hr">เอียงคอ<input type="range" id="hr" min="-.6" max=".6" step=".02"></label>
 <label class="s" for="tw">บิดตัว<input type="range" id="tw" min="-1" max="1" step=".02"></label>
 <label class="s" for="fov">มุมกว้าง<input type="range" id="fov" min=".25" max="1.7" step=".02"></label>
-<p class="cr">ตัวละครจาก VRoid Studio โดย pixiv (CC0) หุ่นข้อต่อ หุ่นตัวเปล่า และท่าบางส่วนโดย Quaternius (CC0)</p>
+<p class="cr">หน้า ผม และชายฮู้ดจาก VRoid Studio โดย pixiv (CC0) ตัวหุ่นและท่าบางส่วนโดย Quaternius (CC0)</p>
 </aside>
 <aside id="pFit" hidden>
 <h2>วาดลงบนตัวหุ่น</h2><div class="row" id="ft"></div>
@@ -103,9 +103,9 @@ const POSES={
 'กระโดด':{pel:[0,1.2,0],sp:[.05,.97,.18],py:.1,tw:-.35,hy:.2,hp:-.1,hr:.05,La:[[.72,.5,.25],[.35,.9,.25],[.3,.9,.2]],Ra:[[-.85,-.15,-.35],[-.45,.45,.7],[-.4,.6,.6]],Ll:[[.18,-.22,.95],[.08,-.75,-.6],[.1,-.8,.55]],Rl:[[-.2,-.92,-.3],[-.05,-.45,-.88],[0,-.98,-.1]],hand:1,mood:3,cam:[.6,-.15]}};
 Object.assign(POSES,window.CLIP_POSES||{});
 for(const k in POSES)if(!Array.isArray(POSES[k].hand))POSES[k].hand=[POSES[k].hand,POSES[k].hand];
-const MODELS=window.MODELS||{},MK=['dummy','uniformF','dressF','knitF','uniformM','hoodieM','baseF','baseM'],rig={},LG=9; // LG: the first version's figure, only for old drawings
+const MODELS=window.MODELS||{},MK=['dummy','','','','','hoodieM','baseF','baseM'],rig={},LG=9; // LG: the first version's figure, only for old drawings
 const key=()=>rig[MK[S.model]]?MK[S.model]:'dummy',vr=()=>S.model<LG&&key()!=='dummy';
-const OPT={model:['หุ่นข้อต่อ','หญิง ชุดนักเรียน','หญิง เดรสยาว','หญิง เสื้อไหมพรม','ชาย ชุดนักเรียน','ชาย ฮู้ด','หุ่นหญิง','หุ่นชาย'],sty:['ปกติ','เพรียวขายาว','จิบิ'],wig:['หัวโล้น','บ๊อบ','ยาวตรง','ทวินเทล','ยุ่งๆ สั้น','ตั้งแหลม'],tint:['ขาว','โทน','ดำ'],head:['เว้นว่างไว้วาดเอง','มีตา คิ้ว ปาก'],hL:['กำ','แบ','ผ่อน','ชี้'],hR:['กำ','แบ','ผ่อน','ชี้'],mood:['ปกติ','โกรธ','ยิ้ม','ตกใจ','เศร้า','หัวเราะ','หลับตา','อ้าปาก'],tool:['ปากกา','เงาขีด','โทน','ยางลบ']};
+const OPT={model:['','','','','','ชาย ฮู้ด','หุ่นหญิง','หุ่นชาย'],sty:['ปกติ','เพรียวขายาว','จิบิ'],wig:['หัวโล้น','บ๊อบ','ยาวตรง','ทวินเทล','ยุ่งๆ สั้น','ตั้งแหลม'],tint:['ขาว','โทน','ดำ'],head:['เว้นว่างไว้วาดเอง','มีตา คิ้ว ปาก'],hL:['กำ','แบ','ผ่อน','ชี้'],hR:['กำ','แบ','ผ่อน','ชี้'],mood:['ปกติ','โกรธ','ยิ้ม','ตกใจ','เศร้า','หัวเราะ','หลับตา','อ้าปาก'],tool:['ปากกา','เงาขีด','โทน','ยางลบ']};
 const clone=o=>JSON.parse(JSON.stringify(o));
 let S={mode:'pose',model:6,sty:0,v:4,wig:0,hairOn:1,fit:{},ward:[],ft:1,fs:4,mir:1,fitOn:1,body:1,cloth:1,hL:0,hR:0,hair:1,tint:1,mood:1,tool:0,size:6,snap:20,guide:1,head:1,fov:.7,cam:{y:.75,p:.05,s:1.02,t:[0,.92,0]},P:null,ops:[],pose:'เท้าเอว'};
 let redo=[];
@@ -631,13 +631,13 @@ desk.addEventListener('wheel',e=>{e.preventDefault();const k=Math.exp(-e.deltaY*
 document.addEventListener('gesturestart',e=>e.preventDefault());
 // ---------- interface
 const say=t=>{$('msg').textContent=t};
-for(const k in OPT){$(k).innerHTML=OPT[k].map((n,i)=>`<button data-i="${i}">${n}</button>`).join('');$(k).onclick=e=>{const b=e.target.closest('button');if(!b)return;S[k]=+b.dataset.i;if((k==='sty'||k==='model')&&!S.ops.length)frameUp();if(k==='model'){warn();need.fit=!S.ops.length;need(MK[S.model])}if(k==='wig')S.hairOn=1;if(k==='tool')ui(),keep();else{if(k!=='model')warn();refresh()}}}
+for(const k in OPT){$(k).innerHTML=OPT[k].map((n,i)=>n&&`<button data-i="${i}">${n}</button>`).join('');$(k).onclick=e=>{const b=e.target.closest('button');if(!b)return;S[k]=+b.dataset.i;if((k==='sty'||k==='model')&&!S.ops.length)frameUp();if(k==='model'){warn();need.fit=!S.ops.length;need(MK[S.model])}if(k==='wig')S.hairOn=1;if(k==='tool')ui(),keep();else{if(k!=='model')warn();refresh()}}}
 $('poses').innerHTML=Object.keys(POSES).map(n=>`<button data-n="${n}">${n}</button>`).join('');$('poses').onclick=e=>{const n=e.target.dataset.n;if(n){setPose(n);frameUp();warn();refresh()}};
 const warn=()=>say(S.ops.length?'เส้นที่วาดไว้จะไม่ขยับตามหุ่น กด "ล้างเส้น" ด้านบนถ้าจะเริ่มใหม่':'');
 for(const k of['hy','hp','hr','tw'])$(k).oninput=e=>{S.P[k]=+e.target.value;refresh(true)};
 $('fov').oninput=e=>{S.fov=+e.target.value;refresh(true)};for(const k of['size','snap'])$(k).oninput=e=>{S[k]=+e.target.value;keep()};
 const mode=m=>{S.mode=m;if(m==='fit'&&!plain()){S.model=[4,5].includes(S.model)?7:6;need.fit=!S.ops.length;need(MK[S.model])}if(m!=='draw'){view={s:1,x:0,y:0};setView()}say(m==='draw'&&!S.ops.length?'ลากตามเส้นฟ้าได้เลย หรือกด "ลงเส้นตัวให้เลย"':'');ui();refresh()};
-$('mFit').onclick=()=>mode('fit');$('mPose').onclick=()=>mode('pose');$('mDraw').onclick=()=>mode('draw');
+$('mFit').onclick=()=>{const was=S.model;mode('fit');if(was!==S.model&&rig[MK[S.model]])say('โหมดชุดใช้กับหุ่นเปล่า เลยเปลี่ยนเป็น'+OPT.model[S.model]+'ให้')};$('mPose').onclick=()=>mode('pose');$('mDraw').onclick=()=>mode('draw');
 let wiped=null;const undo=()=>{if(!S.ops.length&&wiped){S.ops=wiped;wiped=null;say('');paint();keep()}else if(S.ops.length){redo.push(S.ops.pop());paint();keep()}},redoF=()=>{if(redo.length){S.ops.push(redo.pop());paint();keep()}};
 $('undo').onclick=()=>S.mode==='fit'?fitUndo():undo();$('redo').onclick=()=>S.mode==='fit'?fitRedo():redoF();addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();$(e.shiftKey?'redo':'undo').click()}});
 $('auto').onclick=()=>{if(!AN)return;const r=p=>p.map(q=>[+q[0].toFixed(1),+q[1].toFixed(1)]);push({t:'set',k:'auto',s:[...AN.paths.map(p=>({t:'pen',p:r(p),w:S.size*Math.min(1,.45+p.length/50),lit:1})),...folds().map(p=>({t:'pen',p:r(p),w:S.size*.55}))]});say('ลงเส้นแล้ว วาดเพิ่มหรือลบทับได้')};
@@ -647,11 +647,11 @@ $('clear').onclick=()=>{if(S.mode==='fit'){if(fit().length){setFit([]);sel=0;say
 let dl=null;try{window.claude?.use?.('downloads').then(d=>{dl=d})}catch{}
 $('save').onclick=()=>{const c=mk(1800,2400),x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,1800,2400);x.drawImage($('art'),0,0);if(S.mode!=='draw'){say('ไปที่โหมดวาดก่อน แล้วค่อยบันทึกภาพ');return}if(!dl&&!window.claude){c.toBlob(b=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='manga-panel.png';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);say('บันทึกภาพแล้ว')},'image/png');return}if(!dl){say('หน้านี้ยังบันทึกไฟล์ไม่ได้ในมุมมองนี้ ลองเปิดหน้าเต็มแล้วกดอีกครั้ง');return}c.toBlob(async b=>{try{await dl.save({filename:'manga-panel.png',data:b});say('บันทึกแล้ว')}catch{say('ยังไม่ได้บันทึก')}},'image/png')};
 function ui(){$('fx').hidden=!S.head||!S.model;$('tx').hidden=!S.wig;$('tWig').hidden=!S.wig;$('tWig').setAttribute('aria-pressed',!!S.hairOn);$('mPose').setAttribute('aria-pressed',S.mode==='pose');$('mDraw').setAttribute('aria-pressed',S.mode==='draw');$('pPose').hidden=S.mode!=='pose';$('pDraw').hidden=S.mode!=='draw';$('pFit').hidden=S.mode!=='fit';$('mFit').setAttribute('aria-pressed',S.mode==='fit');$('tFit').hidden=!fit().length;$('tFit').setAttribute('aria-pressed',!!S.fitOn);
- for(const k in OPT)[...$(k).children].forEach((b,i)=>b.setAttribute('aria-pressed',i===S[k]));[...$('poses').children].forEach(b=>b.setAttribute('aria-pressed',b.dataset.n===S.pose));
+ for(const k in OPT)[...$(k).children].forEach(b=>b.setAttribute('aria-pressed',+b.dataset.i===S[k]));[...$('poses').children].forEach(b=>b.setAttribute('aria-pressed',b.dataset.n===S.pose));
  $('tGuide').setAttribute('aria-pressed',!!S.guide);$('tHead').hidden=!S.model;$('tHead').setAttribute('aria-pressed',!!S.head);$('undo').disabled=!S.ops.length&&!wiped;$('clear').disabled=!S.ops.length;$('redo').disabled=!redo.length;$('clear').textContent='ล้างเส้น';if(S.mode==='fit')fitUI();
  for(const k of['hy','hp','hr','tw'])$(k).value=S.P[k];for(const k of['fov','size','snap'])$(k).value=S[k]}
 const ro=new ResizeObserver(()=>{const w=desk.clientWidth-28,h=desk.clientHeight-28,k=Math.min(w/W,h/H);$('sheet').style.width=W*k+'px';$('sheet').style.height=H*k+'px'});ro.observe(desk);
-fitInit();let begun=0;const start=d=>{if(begun)return;begun=1;try{d=d?.P?d:JSON.parse(localStorage.getItem(KEY));if(!d){const o=JSON.parse(localStorage.getItem('manga-desk-1'));if(o)d=o}if(d&&d.model==null){d.model=3;d.hL=d.hR=d.hand||0}}catch{d=null}if(d&&d.v!==4){d.v=4;d.model={0:0,1:4,2:1,3:LG}[d.model]??1;d.sty=0;if(!d.ops?.length){d.model=d.model===LG?1:d.model||1;d.head=d.moved=1}}if(d?.P&&d.cam){const old=d.moved;delete d.moved;S={...S,...d};if(old)need.fit=1,frameUp()}else need.fit=1,frameUp();ui();if(!gl)say('อุปกรณ์นี้เปิดหุ่น 3D ไม่ได้ (ต้องมี WebGL 2)');else refresh()};
+fitInit();let begun=0;const start=d=>{if(begun)return;begun=1;try{d=d?.P?d:JSON.parse(localStorage.getItem(KEY));if(!d){const o=JSON.parse(localStorage.getItem('manga-desk-1'));if(o)d=o}if(d&&d.model==null){d.model=3;d.hL=d.hR=d.hand||0}}catch{d=null}if(d&&d.v!==4){d.v=4;d.model={0:6,1:7,2:6,3:LG}[d.model]??6;d.sty=0;if(!d.ops?.length){if(d.model===LG)d.model=6;d.head=d.moved=1}}if(d&&d.model<5){d.model=d.model===4?7:6;if(!d.ops?.length)d.moved=1}if(d?.P&&d.cam){const old=d.moved;delete d.moved;S={...S,...d};if(old)need.fit=1,frameUp()}else need.fit=1,frameUp();ui();if(!gl)say('อุปกรณ์นี้เปิดหุ่น 3D ไม่ได้ (ต้องมี WebGL 2)');else refresh()};
 if(window.claude?.hot?.ready)window.claude.hot.ready(start);else start(window.claude?.hot?.data);
 setTimeout(()=>start(),1500);
 }

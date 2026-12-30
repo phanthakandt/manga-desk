@@ -2,7 +2,7 @@
 
 เว็บจัดท่าตัวละครอนิเมะ 3D แล้วลอกเป็นลายเส้นมังงะ ใช้ได้ทั้ง Apple Pencil นิ้ว และเมาส์
 
-- หุ่นเปล่าชายและหญิงสำหรับวาดชุดเอง ตัวละครใส่ชุด 5 แบบ และหุ่นข้อต่อ ใส่หรือถอดผมได้ 5 ทรง มี 8 สีหน้า
+- หุ่นหญิงและหุ่นชายสำหรับวาดชุดเอง กับตัวละครชายใส่ฮู้ด ใส่หรือถอดผมได้ 5 ทรง มี 8 สีหน้า
 - ท่าสำเร็จรูป 29 ท่า ลากจุดแดงเพื่อปรับต่อ
 - โหมดชุด: วาดเส้นและระบายสีลงบนหุ่นเปล่า เพิ่มกระโปรง ผ้าคลุม แขนกว้าง และชิ้นงอก ทุกอย่างติดตัวไปทุกท่า เก็บเป็นชุดไว้ใช้ซ้ำได้
 - ปากกาดูดเข้าหาขอบตัว มีลงเส้นและเงาโทนอัตโนมัติ
@@ -23,11 +23,11 @@ python3 -m http.server
 | ไฟล์ | หน้าที่ |
 |---|---|
 | `index.html` | หน้าเว็บและโค้ดทั้งหมด |
-| `models.js` | หุ่นข้อต่อและท่าสำเร็จรูป |
+| `models.js` | หุ่นสำรองระหว่างโหลด และท่าสำเร็จรูป |
 | `model-*.js` | ตัวละครและหุ่นเปล่า โหลดเมื่อเลือก |
 | `hair-*.js` | ทรงผม โหลดเมื่อเลือก |
 
 ## เครดิต
 
-- ตัวละครและผม: โมเดลตัวอย่าง VRoid Studio รุ่นเบต้า โดย pixiv VRoid Project, CC0 1.0 ([ข้อมูล](https://vroid.pixiv.help/hc/en-us/articles/4402614652569-Do-VRoid-Studio-s-sample-models-come-with-conditions-of-use))
-- หุ่นเปล่า (ตัว) หุ่นข้อต่อ และท่าบางส่วน: Universal Base Characters และ Universal Animation Library โดย [Quaternius](https://quaternius.com), CC0 1.0
+- หน้า ผม และชายฮู้ด: โมเดลตัวอย่าง VRoid Studio รุ่นเบต้า โดย pixiv VRoid Project, CC0 1.0 ([ข้อมูล](https://vroid.pixiv.help/hc/en-us/articles/4402614652569-Do-VRoid-Studio-s-sample-models-come-with-conditions-of-use))
+- ตัวหุ่นและท่าบางส่วน: Universal Base Characters และ Universal Animation Library โดย [Quaternius](https://quaternius.com), CC0 1.0
