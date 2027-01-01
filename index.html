@@ -36,7 +36,7 @@ h1{font-size:22px;line-height:1.1;margin:0 auto 0 0;font-weight:700}
 aside{background:var(--soft);border-left:2px solid var(--ink);overflow-y:auto;padding:14px 16px 28px;-webkit-overflow-scrolling:touch}
 aside[hidden]{display:none}
 h2{font-size:16px;margin:16px 0 6px;font-weight:700}aside>h2:first-child{margin-top:0}
-.row{display:flex;flex-wrap:wrap;gap:6px}
+.row{display:flex;flex-wrap:wrap;gap:6px}#cbase button{flex:1 1 auto}#cward{margin-top:8px}
 label.s{display:grid;grid-template-columns:86px 1fr;align-items:center;min-height:44px}
 input[type=range]{width:100%;height:32px;accent-color:var(--ink)}
 aside p{margin:6px 0;font-size:15px}#model button:first-child{order:1}#poses{max-height:204px;overflow-y:auto;padding:3px}
@@ -49,6 +49,12 @@ input[type=text]{font:inherit;flex:1 1 130px;min-height:44px;padding:0 10px;bord
 <button id="undo">ย้อน</button><button id="redo">ทำซ้ำ</button><button id="clear">ล้างเส้น</button><button id="save">บันทึก</button></header>
 <div id="desk"><div id="sheet"><canvas id="gl" width="600" height="800"></canvas><canvas id="guide" width="900" height="1200"></canvas><canvas id="art" width="1800" height="2400"></canvas><canvas id="live" width="1800" height="2400" aria-label="กระดาษวาด"></canvas></div><div class="seg fl" id="mv" role="group" aria-label="ขั้นตอนมังงะ"><button id="mPose">จัดท่า</button><button id="mAdj">ปรับผ้า</button><button id="mDraw">วาดเส้น</button></div><div class="seg fl" id="fv" role="group" aria-label="มุมมองชุด" hidden><button data-v="1">แพทเทิร์น</button><button data-v="0">ดูในท่า</button></div><div id="msg" role="status"></div></div>
 <aside id="pPose">
+<h2>ตัวละครในช่องนี้</h2><div class="row cast" id="cast"></div>
+<div class="row" style="margin-top:6px"><button id="cadd">เพิ่มตัวละคร</button><button id="cdup">ทำซ้ำคนนี้</button><button id="cdel" hidden>เอาคนนี้ออก</button></div>
+<div id="cpick" hidden><p>เลือกคนที่จะเพิ่ม</p><div class="row" id="cbase"></div><div id="cward"></div></div>
+<label class="s" for="yaw">หันตัว<input type="range" id="yaw" min="-3.14" max="3.14" step=".02"></label>
+<div id="cpos" hidden><label class="s" for="dep">ไกล ใกล้<input type="range" id="dep" min="-1.5" max="1.5" step=".02"></label>
+<p>แตะตัวไหนเพื่อเลือกตัวนั้น ลากจุดน้ำเงินใต้เท้าเพื่อย้ายที่ เปลี่ยนชุดหรือผมของคนที่เลือกได้ในห้องแต่งตัว</p></div>
 <h2>ท่าสำเร็จรูป</h2><div class="row" id="poses"></div>
 <p>ลากจุดแดงเพื่อขยับแขน ขา ตัว ลากที่ว่างเพื่อหมุนกล้อง ใช้สองนิ้วหรือล้อเมาส์เพื่อซูม</p>
 <div id="fx"><h2>สีหน้า</h2><div class="row" id="mood"></div></div>
@@ -63,6 +69,7 @@ input[type=text]{font:inherit;flex:1 1 130px;min-height:44px;padding:0 10px;bord
 <p class="cr">หน้า ผม และชายฮู้ดจาก VRoid Studio โดย pixiv (CC0) ตัวหุ่นและท่าบางส่วนโดย Quaternius (CC0)</p>
 </aside>
 <aside id="pFit" hidden>
+<section id="secCast" hidden><h2>กำลังแต่งให้</h2><div class="row cast" id="cast2"></div></section>
 <div id="drw" hidden><h2>วาดทรงเสื้อผ้า</h2><p>เริ่มที่เส้นประกลางตัว วาดคอเสื้อหรือขอบเอว อ้อมข้าง แล้วจบที่เส้นประด้านล่าง วาดแค่ครึ่งเดียวก็พอ อีกข้างจะเหมือนกันเอง</p><p>วาดเลยแขนจะเป็นแขนเสื้อ แยกขาจะเป็นกางเกง ไม่แยกขาจะเป็นกระโปรง</p><div class="row"><button id="dok">ใช้รูปนี้เลย</button><button id="dre">วาดใหม่</button><button id="dno">ยกเลิก</button></div></div>
 <div id="wrk">
 <section id="secNew"><h2>เริ่มชิ้นใหม่</h2><button class="big" id="new">วาดทรงเอง</button><p>หรือเริ่มจากแบบ แล้วดึงให้เป็นทรงที่อยากได้</p><div class="row" id="blk"></div><div id="addc"></div></section>
@@ -124,16 +131,24 @@ const OPT={model:['','','','','','ชาย ฮู้ด','หุ่นหญิ
 const clone=o=>JSON.parse(JSON.stringify(o));
 let S={mode:'fit',model:6,sty:0,v:4,wig:0,hairOn:1,fit:{},ward:[],und:.35,closet:[],room:'make',tp:1,tc:{y:0,p:0,s:1.17,t:[0,.87,0]},ft:0,fs:4,mir:1,fitOn:1,body:1,cloth:1,hL:0,hR:0,hair:1,tint:1,mood:1,tool:0,size:6,snap:20,guide:1,head:1,fov:.7,cam:{y:.75,p:.05,s:1.02,t:[0,.92,0]},P:null,ops:[],pose:'เท้าเอว'};
 let redo=[];
-function setPose(n){const p=clone(POSES[n]);S.pose=n;S.hL=p.hand[0];S.hR=p.hand[1];S.mood=p.mood;S.cam={y:p.cam[0],p:p.cam[1],s:n==='นั่ง'?.72:1.02,t:[0,n==='นั่ง'?.5:n==='กระโดด'?1.02:.9,n==='นั่ง'?.2:0]};
- for(const k of['La','Ra','Ll','Rl'])p[k]=p[k].map(nrm);p.sp=nrm(p.sp);S.P=p}
-function frameUp(){const J=skel();for(let n=0;n<6;n++){const C=camera(),q=[...HK,'head'].map(k=>proj(C,J[k]));let a=1e9,b=-1e9,c=1e9,d=-1e9;q.forEach((v,i)=>{const h=(i===q.length-1?J.hr*1.5:.07)*v[3];a=Math.min(a,v[0]-h);b=Math.max(b,v[0]+h);c=Math.min(c,v[1]-h);d=Math.max(d,v[1]+h)});const z=proj(C,CA().t)[3];CA().t=add(CA().t,add(mul(C.r,((a+b)/2-W/2)/z),mul(C.u,-((c+d)/2-H/2)/z)));CA().s*=Math.max((b-a)/(W-70),(d-c)/(H-70))}}
+function setPose(n){const p=clone(POSES[n]),was=S.P;S.pose=n;S.hL=p.hand[0];S.hR=p.hand[1];S.mood=p.mood;if(!(S.cast?.length>1))S.cam={y:p.cam[0],p:p.cam[1],s:n==='นั่ง'?.72:1.02,t:[0,n==='นั่ง'?.5:n==='กระโดด'?1.02:.9,n==='นั่ง'?.2:0]};
+ for(const k of['La','Ra','Ll','Rl'])p[k]=p[k].map(nrm);p.sp=nrm(p.sp);if(S.yw)turnP(p,S.yw);if(S.cast?.length>1&&was){p.pel[0]=was.pel[0];p.pel[2]=was.pel[2]}S.P=p}
+function frameUp(){const js=[];if(many())everyone(()=>js.push(skel()));else js.push(skel());const pt=js.flatMap(J=>[...HK.map(k=>[J[k],.07]),[J.head,J.hr*1.5]]);for(let n=0;n<(js.length>1?12:6);n++){const C=camera(),q=pt.map(v=>proj(C,v[0]));let a=1e9,b=-1e9,c=1e9,d=-1e9;q.forEach((v,i)=>{const h=pt[i][1]*v[3];a=Math.min(a,v[0]-h);b=Math.max(b,v[0]+h);c=Math.min(c,v[1]-h);d=Math.max(d,v[1]+h)});const z=proj(C,CA().t)[3];CA().t=add(CA().t,add(mul(C.r,((a+b)/2-W/2)/z),mul(C.u,-((c+d)/2-H/2)/z)));CA().s*=Math.max((b-a)/(W-70),(d-c)/(H-70))}}
 const HK=['pel','neck','elL','wrL','tiL','elR','wrR','tiR','knL','anL','toL','knR','anR','toR'];
 setPose('เท้าเอว');
 const L={ua:.28,fa:.26,hd:.15,th:.45,sh:.45,toe:.16};
+// ---------- several figures in one panel: S holds the chosen one, S.cast keeps them all (the chosen one's entry is refreshed when it is put away)
+const AK=['uid','nm','model','sty','wig','tint','hairOn','head','mood','hL','hR','P','pose','fit','fitOn','body','cloth','hair','rf','yw'],many=()=>S.mode!=='fit'&&S.cast?.length>1;
+const pickA=o=>{const r={};for(const k of AK)r[k]=o[k];return r};
+let deep=0,zc=null,lay=0;
+function asActor(i,f){if(i===S.act)return f();const old=pickA(S);Object.assign(S,pickA(S.cast[i]));try{return f()}finally{Object.assign(S,old)}}
+const everyone=f=>{const o=S.cast.map((_,i)=>i).filter(i=>i!==S.act);for(const i of[...o,S.act])asActor(i,()=>f(i))};
+const turnP=(P,a)=>{const c=Math.cos(a),s=Math.sin(a),r=v=>[v[0]*c+v[2]*s,v[1],-v[0]*s+v[2]*c];P.sp=r(P.sp);for(const k of['La','Ra','Ll','Rl'])P[k]=P[k].map(r);for(const k of['sL','sR'])if(P[k])P[k]=r(P[k]);P.py+=a};
+const MV=()=>{const J=skel();return[(J.anL[0]+J.anR[0])/2,Math.min(J.anL[1],J.anR[1],J.toL[1],J.toR[1])-.12,(J.anL[2]+J.anR[2])/2]};
 // ---------- skeleton
 // ---------- imported models: bind-pose joints and bones driven by the same pose
 const addRig=k=>{const m=MODELS[k],R={};m.names.forEach((n,i)=>R[n]=m.rest[i]);rig[k]={m,R,k}};if(MODELS.dummy)addRig('dummy');
-const need=k=>{if(!k||rig[k]||need[k])return;need[k]=1;say('กำลังโหลดตัวละคร');const e=document.createElement('script');e.src='model-'+k+'.js';e.onload=()=>{const im=new Image();im.onload=()=>{addRig(k);rig[k].im=im;say('');if(MK[S.model]===k){if(S.mode==='fit'){S.rf=1;goFront();if(mk0())sel=main1()}else if(need.fit)frameUp();refresh()}};im.src=MODELS[k].tex;MODELS[k].tex=null};e.onerror=()=>{need[k]=0;say('โหลดตัวละครไม่สำเร็จ ลองเลือกใหม่อีกครั้ง')};document.head.append(e)};
+const need=k=>{if(!k||rig[k]||need[k])return;need[k]=1;say('กำลังโหลดตัวละคร');const e=document.createElement('script');e.src='model-'+k+'.js';e.onload=()=>{const im=new Image();im.onload=()=>{addRig(k);rig[k].im=im;say('');if(MK[S.model]===k){if(S.mode==='fit'){S.rf=1;goFront();if(mk0())sel=main1()}else if(need.fit)frameUp();refresh()}else if(S.cast?.some(a=>MK[a.model]===k))refresh()};im.src=MODELS[k].tex;MODELS[k].tex=null};e.onerror=()=>{need[k]=0;say('โหลดตัวละครไม่สำเร็จ ลองเลือกใหม่อีกครั้ง')};document.head.append(e)};
 window.HAIR={};const WK=[null,'bob','long','twin','messy','spiky'],wigs={},wig=()=>!mk0()&&S.model<LG&&S.hairOn&&wigs[WK[S.wig]];
 const needWig=()=>{const k=WK[S.wig];if(!k||S.model>=LG||wigs[k]||needWig[k])return;needWig[k]=1;say('กำลังโหลดทรงผม');const e=document.createElement('script');e.src='hair-'+k+'.js';e.onload=()=>{wigs[k]={m:HAIR[k]};say('');refresh()};e.onerror=()=>{needWig[k]=0;say('โหลดทรงผมไม่สำเร็จ ลองเลือกใหม่อีกครั้ง')};document.head.append(e)};
 const orth=(d,e)=>{d=nrm(d);e=nrm(sub(e,mul(d,dot(d,e))));return[d,e,cross(d,e)]};
@@ -346,9 +361,9 @@ function load(G){if(G.vao)return;G.vao=gl.createVertexArray();gl.bindVertexArray
 function mood(G){if(!G.mo)return;const want=S.head?S.mood:0;if(G.now===want)return;G.now=want;const n=G.m.nf,a=G.raw.slice(0,n*12),d=want&&G.mo[want-1];if(d)for(let i=0;i<n;i++)for(let k=0;k<3;k++)a[i*12+k]+=d[i*3+k];gl.bindBuffer(gl.ARRAY_BUFFER,G.vb);gl.bufferSubData(gl.ARRAY_BUFFER,0,a)}
 function renderMesh(mode,w,h){const G=rig[key()],J=skel(),C=camera();load(G);mood(G);gl.useProgram(mp);gl.useProgram(mp);gl.bindVertexArray(G.vao);gl.bindFramebuffer(gl.FRAMEBUFFER,mode?null:fb);if(mode&&(cg.width!==w||cg.height!==h)){cg.width=w;cg.height=h}gl.viewport(0,0,w,h);
  if(G.m.plain){gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,paintTex(G));gl.activeTexture(gl.TEXTURE1)}
- gl.enable(gl.DEPTH_TEST);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+ gl.enable(gl.DEPTH_TEST);if(!lay){gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)}
  const B=new Float32Array(198*4);G.m.names.forEach((n,i)=>{const t=J.T[n];if(!t)return;const a=t[1],c=scaleOf(n),M=t[0].map((v,k)=>mul(v,c[k])),o=sub(a,loc(M,G.R[n]));for(let k=0;k<3;k++)B.set([M[0][k],M[1][k],M[2][k],o[k]],(i*3+k)*4)});gl.uniform4fv(mu('B'),B);
- for(const[n,v]of[['ro',C.ro],['cr',C.r],['cu',C.u],['cb',C.b]])gl.uniform3fv(mu(n),v);gl.uniform1f(mu('foc'),C.f);gl.uniform1f(mu('asp'),H/W);gl.uniform1f(mu('far'),C.d+2.2);gl.uniform1f(mu('dist'),C.d);gl.uniform1f(mu('face'),S.head);gl.uniform1i(mu('tint'),S.tint);gl.uniform1i(mu('doll'),G.m.plain?1:0);gl.uniform1i(mu('tx'),G.tex?1:0);gl.uniform1i(mu('T'),1);gl.uniform1i(mu('PT'),2);gl.uniform1f(mu('zb'),0);if(G.tex){gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,G.tex);const q=G.R;gl.uniform4f(mu('sh'),q.calf_l[1]+.2,q.spine_01[1]+.04,q.hand_l[0]*.4,q.neck[1]+.03)}gl.uniform1i(mu('mode'),mode);
+ for(const[n,v]of[['ro',C.ro],['cr',C.r],['cu',C.u],['cb',C.b]])gl.uniform3fv(mu(n),v);gl.uniform1f(mu('foc'),C.f);gl.uniform1f(mu('asp'),H/W);gl.uniform1f(mu('far'),Math.max(C.d+2.2,deep));gl.uniform1f(mu('dist'),zc??C.d);gl.uniform1f(mu('face'),S.head);gl.uniform1i(mu('tint'),S.tint);gl.uniform1i(mu('doll'),G.m.plain?1:0);gl.uniform1i(mu('tx'),G.tex?1:0);gl.uniform1i(mu('T'),1);gl.uniform1i(mu('PT'),2);gl.uniform1f(mu('zb'),0);if(G.tex){gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,G.tex);const q=G.R;gl.uniform4f(mu('sh'),q.calf_l[1]+.2,q.spine_01[1]+.04,q.hand_l[0]*.4,q.neck[1]+.03)}gl.uniform1i(mu('mode'),mode);
  gl.depthFunc(gl.LEQUAL);gl.uniform1f(mu('ol'),0);const ow=.0022*CA().s/1.02+.001,hull=(n)=>{gl.uniform1f(mu('ol'),ow);gl.enable(gl.CULL_FACE);gl.cullFace(gl.FRONT);gl.drawElements(gl.TRIANGLES,n,gl.UNSIGNED_SHORT,0);gl.disable(gl.CULL_FACE);gl.uniform1f(mu('ol'),0)};
  if(!solo){gl.drawElements(gl.TRIANGLES,G.opq,gl.UNSIGNED_SHORT,0);if(mode===1)hull(G.opq)}
  if(GM.length>1)drawGarments(mode,hull,J,B,G);
@@ -439,16 +454,19 @@ function drawHead(back,front,z){const J=skel(),C=camera(),q=proj(C,J.head),P=S.P
 // ---------- analysis: contours of the body, used by the pen and the auto inker
 let AN=null;const mk=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
 const hb=mk(1800,2400),hf=mk(1800,2400),hs=mk(GW,GH);
-function analyse(){if(!gl)return;render(0,GW,GH);const px=new Uint8Array(GW*GH*4);gl.bindFramebuffer(gl.FRAMEBUFFER,fb);gl.readPixels(0,0,GW,GH,gl.RGBA,gl.UNSIGNED_BYTE,px);
+const HID=200;
+function scan(){render(0,GW,GH);const px=new Uint8Array(GW*GH*4);gl.bindFramebuffer(gl.FRAMEBUFFER,fb);gl.readPixels(0,0,GW,GH,gl.RGBA,gl.UNSIGNED_BYTE,px);
  const n=GW*GH,Zb=new Float32Array(n),id=new Uint8Array(n),sd=new Uint8Array(n),C=camera();
- for(let y=0;y<GH;y++)for(let x=0;x<GW;x++){const s=((GH-1-y)*GW+x)*4,i=y*GW+x;id[i]=Math.round(px[s+2]/8);Zb[i]=id[i]?(px[s]+px[s+1]/255)/255*4.4+C.d-2.2:99;sd[i]=px[s+3]}
+ for(let y=0;y<GH;y++)for(let x=0;x<GW;x++){const s=((GH-1-y)*GW+x)*4,i=y*GW+x;id[i]=Math.round(px[s+2]/8);Zb[i]=id[i]?(px[s]+px[s+1]/255)/255*4.4+(zc??C.d)-2.2:99;sd[i]=px[s+3]}
+ return{Zb,id,sd}}
+function analyse(R){if(!gl)return;const n=GW*GH,{Zb,id,sd}=R||scan(),C=camera();
  // head layers, hidden where the body is nearer
  const b=hb.getContext('2d'),f=hf.getContext('2d');let hm=new Uint8Array(n);
  for(const c of[b,f]){c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,1800,2400);c.setTransform(2,0,0,2,0,0)}
  if(S.head&&S.model===LG){const h=drawHead(b,f),cut=(c,z)=>{const m=mk(GW,GH),x=m.getContext('2d'),d=x.createImageData(GW,GH);for(let i=0;i<n;i++)if(Zb[i]<z)d.data[i*4+3]=255;x.putImageData(d,0,0);c.save();c.setTransform(1,0,0,1,0,0);c.globalCompositeOperation='destination-out';c.imageSmoothingEnabled=true;c.drawImage(m,0,0,1800,2400);c.restore()};cut(b,h.z+.07);cut(f,h.z-.125);
   const x=hs.getContext('2d',{willReadFrequently:true});x.clearRect(0,0,GW,GH);x.drawImage(hb,0,0,GW,GH);x.drawImage(hf,0,0,GW,GH);const d=x.getImageData(0,0,GW,GH).data;for(let i=0;i<n;i++)hm[i]=d[i*4+3]>90?1:0}
- if(S.mode==='draw'&&S.model<LG&&(S.head&&vr()||wig()||plain())){render(2,1800,2400);f.setTransform(1,0,0,1,0,0);f.drawImage(cg,0,0);render(1,W,H)}
- const pid=new Set(GM.filter(m=>m.folds?.length||m.cre).map(m=>m.rid)),e=new Uint8Array(n),test=(a,b,c,d)=>{const z1=Zb[b],z2=Zb[c];let j=id[b]!==id[c];let big=.016;if(!j&&pid.has(id[b]))big=.06;else if(S.model<LG){const p=id[b],q=id[c],sk=v=>v===1||(v>7&&v<16);if(p===9||q===9){if(sk(p)&&sk(q))return}else if(p===8&&q===8)big=.024;else if(p>15&&p===q)big=.03;if(j&&sk(p)&&sk(q)&&!(p>9&&q>9))j=false}if(!j&&id[b]&&id[c]){const g=Math.abs(z1-z2);j=g>big&&g>3.2*Math.max(Math.abs(Zb[a]-z1),Math.abs(z2-Zb[d]))}if(j)e[z1<=z2?b:c]=1};
+ if(S.mode==='draw'&&S.model<LG&&(S.head&&vr()||wig()||plain())){render(2,1800,2400);f.setTransform(1,0,0,1,0,0);f.drawImage(cg,0,0);if(!R)render(1,W,H)}
+ const pid=new Set(GM.filter(m=>m.folds?.length||m.cre).map(m=>m.rid)),e=new Uint8Array(n),test=(a,b,c,d)=>{const z1=Zb[b],z2=Zb[c];let j=id[b]!==id[c];let big=.016;if(!j&&pid.has(id[b]))big=.06;else if(S.model<LG){const p=id[b],q=id[c],sk=v=>v===1||(v>7&&v<16);if(p===9||q===9){if(sk(p)&&sk(q))return}else if(p===8&&q===8)big=.024;else if(p>15&&p===q)big=.03;if(j&&sk(p)&&sk(q)&&!(p>9&&q>9))j=false}if(!j&&id[b]&&id[c]){const g=Math.abs(z1-z2);j=g>big&&g>3.2*Math.max(Math.abs(Zb[a]-z1),Math.abs(z2-Zb[d]))}if(j){const w=z1<=z2?b:c;if(id[w]!==HID)e[w]=1}};
  for(let y=2;y<GH-2;y++)for(let x=2;x<GW-2;x++){const i=y*GW+x;if(!id[i]&&!id[i+1]&&!id[i+GW])continue;test(i-1,i,i+1,i+2);test(i-GW,i,i+GW,i+2*GW)}
  for(let i=GW;i<n-GW;i++)if(e[i]&&(hm[i]||hm[i-1]||hm[i+1]||hm[i-GW]||hm[i+GW]))e[i]=0;
  // thinning
@@ -462,8 +480,21 @@ function analyse(){if(!gl)return;render(0,GW,GH);const px=new Uint8Array(GW*GH*4
  paths=paths.filter(p=>p.length>3);for(let go=1;go;){go=0;outer:for(let i=0;i<paths.length;i++)for(let j=i+1;j<paths.length;j++)for(const a of[1,0])for(const b of[0,1]){const p=dir(paths[i],a),q=dir(paths[j],b),d=Math.hypot(p[0][0]-q[0][0],p[0][1]-q[0][1]);if(d<4&&p[1]*q[1]+p[2]*q[2]<-.75){const A=a?paths[i]:paths[i].reverse(),B=b?paths[j].reverse():paths[j];paths[i]=[...A,...B];paths.splice(j,1);go=1;break outer}}}
  const smooth=(p,s)=>{const R=Math.ceil(s*2.5),n=p.length;return p.map((q,i)=>{const r=Math.min(R,i,n-1-i);let x=0,y=0,w=0;for(let k=-r;k<=r;k++){const g=Math.exp(-k*k/(2*s*s));x+=p[i+k][0]*g;y+=p[i+k][1]*g;w+=g}return[x/w,y/w]})};
  paths=paths.filter(p=>p.length>7).map(p=>{const a=smooth(p,Math.min(5,2+p.length/30)),b=smooth(p,Math.min(18,2+p.length/8));return a.map((q,i)=>{const d=Math.hypot(q[0]-b[i][0],q[1]-b[i][1]),k=clamp((2.4-d)/1.2,0,1);return[mix(q[0],b[i][0],k),mix(q[1],b[i][1],k)]})}).map(p=>smooth(p,Math.min(4,p.length/12)).filter((_,i,a)=>i%2===0||i===a.length-1).map(q=>[(q[0]+.5)*K,(q[1]+.5)*K]));
- const grid=new Map(),CS=40;paths.forEach((p,pi)=>p.forEach((q,i)=>{const a=p[Math.max(0,i-1)],b=p[Math.min(p.length-1,i+1)],l=Math.hypot(b[0]-a[0],b[1]-a[1])||1,k=(q[0]/CS|0)+','+(q[1]/CS|0);(grid.get(k)||grid.set(k,[]).get(k)).push([q[0],q[1],(b[0]-a[0])/l,(b[1]-a[1])/l,pi])}));
+ const{grid,CS}=gridOf(paths);
  AN={paths,grid,CS,id,sd,hm,Zb}}
+const gridOf=paths=>{const grid=new Map(),CS=40;paths.forEach((p,pi)=>p.forEach((q,i)=>{const a=p[Math.max(0,i-1)],b=p[Math.min(p.length-1,i+1)],l=Math.hypot(b[0]-a[0],b[1]-a[1])||1,k=(q[0]/CS|0)+','+(q[1]/CS|0);(grid.get(k)||grid.set(k,[]).get(k)).push([q[0],q[1],(b[0]-a[0])/l,(b[1]-a[1])/l,pi])}));return{grid,CS}};
+// all figures: each keeps its own lines, minus what stands behind somebody nearer
+const hall=mk(1800,2400),hcut=mk(GW,GH);
+const midOf=()=>-dot(sub(S.P.pel,camera().ro),camera().b);
+function view3(w,h){lay=0;everyone(()=>{prep();render(1,w,h);lay=1});lay=0}
+function scene(lo){deep=0;everyone(()=>{need(MK[S.model]);needWig();deep=Math.max(deep,midOf()+2.4)});
+ try{if(lo){view3(360,480);for(const c of[hb,hf]){const x=c.getContext('2d');x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,1800,2400);x.setTransform(2,0,0,2,0,0)}fitInk(hf.getContext('2d'),0);return}
+  const n=GW*GH,sc=[],near=new Float32Array(n).fill(99),own=new Uint8Array(n);
+  everyone(i=>{zc=midOf();prep();sc[i]=scan();zc=null;const Z=sc[i].Zb;for(let k=0;k<n;k++)if(Z[k]<near[k]){near[k]=Z[k];own[k]=i+1}});
+  const A=hall.getContext('2d'),F=hf.getContext('2d'),X=hcut.getContext('2d'),all=[];A.clearRect(0,0,1800,2400);
+  everyone(i=>{const R=sc[i],d=X.createImageData(GW,GH);for(let k=0;k<n;k++)if(own[k]&&own[k]!==i+1){R.Zb[k]=near[k];R.id[k]=HID;R.sd[k]=sc[own[k]-1].sd[k];d.data[k*4+3]=255}prep();analyse(R);fitInk(F,1);
+   X.putImageData(d,0,0);F.save();F.setTransform(1,0,0,1,0,0);F.globalCompositeOperation='destination-out';F.imageSmoothingEnabled=true;F.drawImage(hcut,0,0,1800,2400);F.restore();A.drawImage(hf,0,0);all.push(...AN.paths)});
+  F.save();F.setTransform(1,0,0,1,0,0);F.clearRect(0,0,1800,2400);F.drawImage(hall,0,0);F.restore();AN={...AN,paths:all,...gridOf(all),own};view3(W,H)}finally{deep=0;zc=null;lay=0}}
 function folds(){if(S.model!==LG||!S.cloth)return[];const J=skel(),C=camera(),out=[],at=(x,y)=>AN.id[(y/K|0)*GW+(x/K|0)]||0;
  const bend=(a,b,c,want,r)=>{const A=proj(C,a),B=proj(C,b),D=proj(C,c);let i=[A[0]+D[0]-2*B[0],A[1]+D[1]-2*B[1]],l=Math.hypot(...i);const L1=Math.hypot(A[0]-B[0],A[1]-B[1]),L2=Math.hypot(D[0]-B[0],D[1]-B[1]);if(l<.35*(L1+L2)/2)return;i=[i[0]/l,i[1]/l];const s=B[3]*r,ax=[-i[1],i[0]];
   for(const[k,q,g]of[[-.55,.9,.5],[0,1,.12],[.5,.8,-.45]]){const x=B[0]+i[0]*s*.85+ax[0]*s*k*.7,y=B[1]+i[1]*s*.85+ax[1]*s*k*.7,dx=-i[0]*s*1.25*q+ax[0]*s*k*.9,dy=-i[1]*s*1.25*q+ax[1]*s*k*.9,p=curve([[x,y],[x+dx*.5+ax[0]*s*g*.25,y+dy*.5+ax[1]*s*g*.25],[x+dx,y+dy]],8).filter(q=>at(q[0],q[1])===want&&!AN.hm[(q[1]/K|0)*GW+(q[0]/K|0)]);if(p.length>6)out.push(p)}};
@@ -474,7 +505,7 @@ function folds(){if(S.model!==LG||!S.cloth)return[];const J=skel(),C=camera(),ou
  return out}
 // ---------- outfits: lines and paint on the body, draped cloth, free pieces
 let GM=[],sel=0,ptex=null,ln=null,hd=-1,prj=null;
-const HS={},FS_={},hsT=()=>HS[fk()]??=[],fs_=()=>FS_[fk()]??=[];
+const HS={},FS_={},hsT=()=>HS[(S.uid||'')+fk()]??=[],fs_=()=>FS_[(S.uid||'')+fk()]??=[];
 const fit=()=>plain()&&S.fit[fk()]||[],setFit=a=>{const h=hsT();h.push([fk(),fit()]);if(h.length>60)h.shift();fs_().length=0;S.fit={...S.fit,[fk()]:a};keep()};
 const swap=(from,to)=>{const h=from.pop();if(!h)return;to.push([h[0],S.fit[h[0]]||[]]);S.fit={...S.fit,[h[0]]:h[1]};sel=0;refresh()},fitUndo=()=>{swap(hsT(),fs_());if(mk0())sel=main1()},fitRedo=()=>{swap(fs_(),hsT());if(mk0())sel=main1()};
 const newId=()=>Math.max(0,...fit().map(i=>i.id))+1;
@@ -742,7 +773,7 @@ function paintTex(G){if(!pp){const mk2=(v,f)=>{const p=gl.createProgram();for(co
   pp=mk2('layout(location=0) in vec3 p;layout(location=5) in vec2 uv;out vec3 rp;void main(){rp=p*2.0479688;gl_Position=vec4(uv*2.-1.,0,1);}','in vec3 rp;out vec4 o;uniform vec3 s[33];uniform int n;uniform float r;uniform vec2 c;void main(){if(n==0){o=vec4(0,0,0,1);return;}float d=9.;for(int i=0;i<n;i++){vec3 a=s[i],b=s[min(i+1,n-1)]-a,q=rp-a;d=min(d,length(q-b*clamp(dot(q,b)/max(dot(b,b),1e-9),0.,1.)));}if(d>r)discard;o=vec4(c,0,1);}');
   dp=mk2('void main(){gl_Position=vec4(vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.),0,1);}','uniform sampler2D T;out vec4 o;void main(){ivec2 p=ivec2(gl_FragCoord.xy);o=texelFetch(T,p,0);if(o.a>.5)return;float b=99.;for(int y=-3;y<4;y++)for(int x=-3;x<4;x++){ivec2 q=clamp(p+ivec2(x,y),ivec2(0),ivec2(2047));vec4 t=texelFetch(T,q,0);float d=float(x*x+y*y);if(t.a>.5&&d<b){b=d;o=t;}}}');
   const T=()=>{const t=gl.createTexture();gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,PS,PS,0,gl.RGBA,gl.UNSIGNED_BYTE,null);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);return t};pA=T();pB=T();pf=gl.createFramebuffer()}
- const items=S.fitOn||S.mode==='fit'?fit().filter(i=>i.t==='pt'):[],all=ln?.t==='pt'?[...items,...ln.out]:items,sig=key()+all.map(i=>i.id+':'+i.p.length).join();if(ptex===sig)return pB;
+ const items=S.fitOn||S.mode==='fit'?fit().filter(i=>i.t==='pt'):[],all=ln?.t==='pt'?[...items,...ln.out]:items,sig=key()+(S.uid||'')+':'+all.map(i=>i.id+':'+i.p.length).join();if(ptex===sig)return pB;
  const inc=ptex&&ln?.t==='pt'&&ln.base===items.length&&ptex.startsWith(key())&&ln.done!=null;ptex=sig;
  const keepFb=gl.getParameter(gl.FRAMEBUFFER_BINDING),vp=gl.getParameter(gl.VIEWPORT),D=bindData(G);gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND);gl.disable(gl.CULL_FACE);gl.bindFramebuffer(gl.FRAMEBUFFER,pf);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,pA,0);gl.viewport(0,0,PS,PS);gl.useProgram(pp);const l=n=>gl.getUniformLocation(pp,n),go=()=>gl.drawElements(gl.TRIANGLES,G.m.nb,gl.UNSIGNED_SHORT,0);
  if(!inc){gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);gl.uniform1i(l('n'),0);go()}
@@ -853,10 +884,10 @@ function guide(){gd.clearRect(0,0,W,H);if(S.mode==='draw'){if(S.guide&&AN){gd.st
  if(AN&&!refresh.fast&&S.model<LG){gd.strokeStyle='#10161a';gd.lineWidth=2;gd.lineJoin=gd.lineCap='round';for(const p of AN.paths){gd.beginPath();p.forEach((q,i)=>i?gd.lineTo(...q):gd.moveTo(...q));gd.stroke()}}
  if(S.mode==='adj'){fitGuide();const C=camera();for(const h of slips()){const[x,y]=proj(C,h.p),r=proj(C,add(h.p,h.d)),a=Math.atan2(r[1]-y,r[0]-x)+Math.PI/2;gd.save();gd.translate(x,y);gd.rotate(a);gd.beginPath();gd.roundRect(-15,-15,30,30,7);gd.fillStyle='#1277b5';gd.fill();gd.lineWidth=3.5;gd.strokeStyle='#fff';gd.stroke();gd.beginPath();gd.moveTo(-4.5,-4);gd.lineTo(0,-9);gd.lineTo(4.5,-4);gd.moveTo(-4.5,4);gd.lineTo(0,9);gd.lineTo(4.5,4);gd.lineWidth=3;gd.stroke();gd.restore()}return}
  if(S.mode==='fit'){fitGuide();return}
- for(const[k,x,y]of handles()){gd.beginPath();gd.arc(x,y,k===grab?17:11,0,7);gd.fillStyle='#e2351f';gd.fill();gd.lineWidth=3.5;gd.strokeStyle='#fff';gd.stroke()}}
-const handles=()=>{const J=skel(),C=camera();return HK.map(k=>[k,...proj(C,J[k])])};
-let grab=null,busy=0,tm=0;
-function refresh(fast){if(!gl)return;need(MK[S.model]);needWig();if(!busy){busy=1;requestAnimationFrame(()=>{busy=0;prep();cg.style.opacity=S.mode!=='draw'?1:S.und;const lo=refresh.fast;render(1,lo?360:W,lo?480:H);if(lo){for(const c of[hb,hf]){const x=c.getContext('2d');x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,1800,2400);x.setTransform(2,0,0,2,0,0)}if(S.head&&S.model===LG)drawHead(hb.getContext('2d'),hf.getContext('2d'));fitInk(hf.getContext('2d'),0)}else{analyse();fitInk(hf.getContext('2d'),1)};paint();guide()})}
+ for(const[k,x,y]of handles()){gd.beginPath();gd.arc(x,y,k===grab?17:11,0,7);gd.fillStyle=k==='mov'?'#1277b5':'#e2351f';gd.fill();gd.lineWidth=3.5;gd.strokeStyle='#fff';gd.stroke()}}
+const handles=()=>{const J=skel(),C=camera(),h=HK.map(k=>[k,...proj(C,J[k])]);if(many())h.push(['mov',...proj(C,MV())]);return h};
+let grab=null,busy=0,tm=0,tapA=null;
+function refresh(fast){if(!gl)return;need(MK[S.model]);needWig();if(!busy){busy=1;requestAnimationFrame(()=>{busy=0;if(!many())prep();cg.style.opacity=S.mode!=='draw'?1:S.und;const lo=refresh.fast;if(many()){scene(lo);paint();guide();return}render(1,lo?360:W,lo?480:H);if(lo){for(const c of[hb,hf]){const x=c.getContext('2d');x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,1800,2400);x.setTransform(2,0,0,2,0,0)}if(S.head&&S.model===LG)drawHead(hb.getContext('2d'),hf.getContext('2d'));fitInk(hf.getContext('2d'),0)}else{analyse();fitInk(hf.getContext('2d'),1)};paint();guide()})}
  refresh.fast=fast;clearTimeout(tm);if(fast)tm=setTimeout(()=>refresh(false),160);else keep()}
 // ---------- saving on this device
 const KEY='manga-desk-2';let kt=0;function keep(){clearTimeout(kt);kt=setTimeout(()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch{say('พื้นที่เก็บงานในเบราว์เซอร์เต็ม งานล่าสุดอาจไม่ถูกจำไว้')}},400);window.claude?.hot?.snapshot?.(()=>S)}
@@ -888,27 +919,44 @@ desk.addEventListener('pointerdown',e=>{if(e.button>1)return;e.preventDefault();
  if(pts.size===2){if(raw&&TT[S.tool]==='era')paint();raw=null;grab=null;fitCancel();liveDraw();pin=pinch();return}if(pts.size>2)return;const p=pos(e);
  if(S.mode==='fit'){fitDown(e,p);return}
  if(S.mode==='adj'){adjDown(e,p);return}
- if(S.mode==='pose'){const lim=e.pointerType==='mouse'?26:44;let b=lim;grab=null;for(const[k,x,y]of handles()){const d=Math.hypot(x-p[0],y-p[1]);if(d<b){b=d;grab=k}}guide()}
+ if(S.mode==='pose'){const lim=e.pointerType==='mouse'?26:44;let b=lim;grab=null;for(const[k,x,y]of handles()){const d=Math.hypot(x-p[0],y-p[1]);if(d<b){b=d;grab=k}}tapA=null;if(!grab&&many()&&AN?.own){const o=AN.own[clamp(p[1]/K|0,0,GH-1)*GW+clamp(p[0]/K|0,0,GW-1)];if(o&&o-1!==S.act)tapA=[e.clientX,e.clientY,o-1]}guide()}
  else if(!(pen&&e.pointerType==='touch')){raw=[[...p,e.pointerType==='pen'?.45+e.pressure*1.1:null]];raw.id=e.pointerId;liveDraw()}});
 desk.addEventListener('pointermove',e=>{const o=pts.get(e.pointerId);if(!o)return;const dx=e.clientX-o[0],dy=e.clientY-o[1];pts.set(e.pointerId,[e.clientX,e.clientY]);
  if(pts.size>=2){const n=pinch();if(pin){if(S.mode!=='draw'){CA().s=clamp(CA().s*pin.d/n.d,.2,2.5);panCam(n.x-pin.x,n.y-pin.y);refresh(true)}else{view.x+=n.x-pin.x;view.y+=n.y-pin.y;zoomAt(n.x,n.y,n.d/pin.d)}}pin=n;return}
  if((S.mode==='fit'||S.mode==='adj')&&fitMove(e,dx,dy))return;
- if(S.mode!=='draw'){if(grab){const C=camera(),J=skel(),q=proj(C,J[grab]),p=pos(e),t=add(J[grab],add(mul(C.r,(p[0]-q[0])/q[3]),mul(C.u,-(p[1]-q[1])/q[3])));ikSet(grab,t)}else if(e.buttons===4||e.shiftKey)panCam(dx,dy);else{CA().y-=dx*.009;CA().p=clamp(CA().p+dy*.007,-1.3,1.4)}refresh(true)}
+ if(S.mode!=='draw'){if(tapA){if(Math.hypot(e.clientX-tapA[0],e.clientY-tapA[1])<8)return;tapA=null}if(grab==='mov'){const C=camera(),q=proj(C,MV()),p=pos(e),P=S.P.pel,k=q[3];S.P.pel=[P[0]+C.r[0]*(p[0]-q[0])/k,clamp(P[1]-(p[1]-q[1])/k,-1,3),P[2]+C.r[2]*(p[0]-q[0])/k]}else if(grab){const C=camera(),J=skel(),q=proj(C,J[grab]),p=pos(e),t=add(J[grab],add(mul(C.r,(p[0]-q[0])/q[3]),mul(C.u,-(p[1]-q[1])/q[3])));ikSet(grab,t)}else if(e.buttons===4||e.shiftKey)panCam(dx,dy);else{CA().y-=dx*.009;CA().p=clamp(CA().p+dy*.007,-1.3,1.4)}refresh(true)}
  else if(raw&&raw.id===e.pointerId){for(const v of(e.getCoalescedEvents?.().length?e.getCoalescedEvents():[e]))raw.push([...pos(v),e.pointerType==='pen'?.45+v.pressure*1.1:null]);liveDraw()}
  else if(pen&&e.pointerType==='touch'){view.x+=dx;view.y+=dy;setView()}});
 const panCam=(dx,dy)=>{const C=camera(),k=CA().s*2/$('sheet').clientHeight;CA().t=add(CA().t,add(mul(C.r,-dx*k),mul(C.u,dy*k)))};
-const up=e=>{if(!pts.delete(e.pointerId))return;pin=null;if(S.mode==='fit'||S.mode==='adj')fitUp(e);if(raw&&raw.id===e.pointerId){const o=e.type==='pointerup'?mkOp():null;raw=null;liveDraw();if(o)push(o);else paint()}if(grab){grab=null;refresh(true)}};
+const up=e=>{if(!pts.delete(e.pointerId))return;pin=null;if(S.mode==='fit'||S.mode==='adj')fitUp(e);if(raw&&raw.id===e.pointerId){const o=e.type==='pointerup'?mkOp():null;raw=null;liveDraw();if(o)push(o);else paint()}if(tapA){if(e.type==='pointerup'&&!pts.size)goActor(tapA[2]);tapA=null}if(grab){grab=null;refresh(true)}};
 desk.addEventListener('pointerup',up);desk.addEventListener('pointercancel',up);
 desk.addEventListener('wheel',e=>{e.preventDefault();const k=Math.exp(-e.deltaY*.0012);if(S.mode!=='draw'){CA().s=clamp(CA().s/k,.2,2.5);refresh(true)}else zoomAt(e.clientX,e.clientY,k)},{passive:false});
 document.addEventListener('gesturestart',e=>e.preventDefault());
 // ---------- interface
 const say=t=>{$('msg').textContent=t};
 for(const k in OPT){$(k).innerHTML=OPT[k].map((n,i)=>n&&`<button data-i="${i}">${n}</button>`).join('');$(k).onclick=e=>{const b=e.target.closest('button');if(!b)return;S[k]=+b.dataset.i;if(k==='sty'||k==='model')S.rf=1;if(k==='model'){sel=0;uiSig='';warn();need(MK[S.model])}if(k==='wig')S.hairOn=1;if(k==='tool')ui(),keep();else{if(k!=='model')warn();refresh()}}}
-$('poses').innerHTML=Object.keys(POSES).map(n=>`<button data-n="${n}">${n}</button>`).join('');$('poses').onclick=e=>{const n=e.target.dataset.n;if(n){setPose(n);frameUp();warn();refresh()}};
+$('poses').innerHTML=Object.keys(POSES).map(n=>`<button data-n="${n}">${n}</button>`).join('');$('poses').onclick=e=>{const n=e.target.dataset.n;if(n){setPose(n);if(!many())frameUp();warn();refresh()}};
+const actorName=(a,i)=>a.nm||'คนที่ '+(i+1);
+function roster(){if(!S.cast?.length){S.uid=S.uid||'a'+Date.now().toString(36);S.cast=[pickA(S)];S.act=0}return S.cast}
+const stash=()=>{roster()[S.act]=clone(pickA(S))};
+function goActor(i){if(i===S.act||!S.cast[i])return;stash();S.act=i;Object.assign(S,clone(pickA(S.cast[i])));sel=0;uiSig='';ptex=null;arm=0;if(S.mode==='fit')goFront();else if(S.mode==='adj')sel=AJ()[0]?.id||0;say('เลือก '+actorName(S,i)+' แล้ว');ui();refresh()}
+function addActor(x){stash();const C=camera(),at=S.cast.map(a=>a.P.pel).reduce((a,b)=>dot(b,C.r)>dot(a,C.r)?b:a),p=x.P?clone(x.P):clone(POSES['ยืน']);if(!x.P){for(const k of['La','Ra','Ll','Rl'])p[k]=p[k].map(nrm);p.sp=nrm(p.sp)}
+ p.pel=[at[0]+C.r[0]*.62,x.P?p.pel[1]:1.02,at[2]+C.r[2]*.62];const a={...pickA(S),sty:0,wig:0,tint:1,hairOn:1,head:1,mood:0,hL:2,hR:2,pose:'ยืน',fit:{},fitOn:1,rf:0,yw:0,nm:'',...x,P:p,uid:'a'+Date.now().toString(36)};
+ S.cast.push(a);S.act=S.cast.length-1;Object.assign(S,clone(pickA(a)));sel=0;uiSig='';ptex=null;$('cpick').hidden=true;need(MK[S.model]);frameUp();ui();refresh();warn();if(!S.ops.length)say('เพิ่มแล้ว ลากจุดน้ำเงินใต้เท้าเพื่อย้ายที่')}
+let arm=0;
+$('cadd').onclick=()=>{const h=!$('cpick').hidden;$('cpick').hidden=h;if(h)return;if(roster().length>=6){$('cpick').hidden=true;say('ใส่ได้สูงสุด 6 คนในช่องเดียว');return}$('cward').innerHTML='';for(const w of S.ward)card($('cward'),w,0,()=>addActor({model:MK.indexOf(w.m),nm:w.name,fit:{[w.m]:clone(w.items)},...(w.x||{})}),()=>{})};
+$('cbase').innerHTML=[6,7,5].map(i=>`<button data-i="${i}">${OPT.model[i]}</button>`).join('');$('cbase').onclick=e=>{const i=+e.target.dataset.i;if(i)addActor({model:i,...(i===5?{wig:4}:{})})};
+$('cdup').onclick=()=>{if(roster().length>=6){say('ใส่ได้สูงสุด 6 คนในช่องเดียว');return}const a=clone(pickA(S));addActor({...a,nm:a.nm&&a.nm+' 2'})};
+$('cdel').onclick=()=>{if(!arm){arm=1;say('แตะอีกครั้งเพื่อเอา '+actorName(S,S.act)+' ออก');ui();return}arm=0;S.cast.splice(S.act,1);S.act=Math.min(S.act,S.cast.length-1);Object.assign(S,clone(pickA(S.cast[S.act])));sel=0;uiSig='';ptex=null;ui();refresh();warn()};
+for(const k of['cast','cast2'])$(k).onclick=e=>{const b=e.target.closest('button');if(b)goActor(+b.dataset.i)};
+$('yaw').oninput=e=>{const v=+e.target.value;turnP(S.P,v-(S.yw||0));S.yw=v;refresh(true)};
+$('dep').oninput=e=>{const b=camera().b,h=Math.hypot(b[0],b[2])||1,d=[b[0]/h,0,b[2]/h],P=S.P.pel,v=+e.target.value-depOf();S.P.pel=[P[0]+d[0]*v,P[1],P[2]+d[2]*v];refresh(true)};
+const depOf=()=>{const b=camera().b,h=Math.hypot(b[0],b[2])||1;return(S.P.pel[0]*b[0]+S.P.pel[2]*b[2])/h};
+function castUI(){const n=S.cast?.length||1,h=(S.cast||[S]).map((a,i)=>`<button data-i="${i}" aria-pressed="${i===(S.act||0)}">${esc(actorName(i===(S.act||0)?S:a,i))}</button>`).join('');$('cast').innerHTML=$('cast2').innerHTML=h;$('secCast').hidden=n<2||mk0();$('cpos').hidden=$('cdel').hidden=n<2;$('cdel').textContent=arm?'แตะอีกครั้งเพื่อยืนยัน':'เอาคนนี้ออก';$('yaw').value=S.yw||0;if(n>1&&S.mode!=='fit')$('dep').value=depOf()}
 const warn=()=>say(S.ops.length?'เส้นที่วาดไว้จะไม่ขยับตามหุ่น กด "ล้างเส้น" ด้านบนถ้าจะเริ่มใหม่':'');
 for(const k of['hy','hp','hr','tw'])$(k).oninput=e=>{S.P[k]=+e.target.value;refresh(true)};
 $('und').oninput=e=>{S.und=+e.target.value;cg.style.opacity=S.und;keep()};$('fov').oninput=e=>{S.fov=+e.target.value;refresh(true)};for(const k of['size','snap'])$(k).oninput=e=>{S[k]=+e.target.value;keep()};
-const mode=m=>{S.mode=m;dr=null;ln=null;S.ft=0;sel=0;uiSig='';if(m==='fit'){if(S.room==='make'&&!plain()){S.model=[4,5].includes(S.model)?7:6;S.rf=1;need(MK[S.model])}goFront();if(S.room==='make')sel=main1()}else if(S.rf&&plain!=null&&rig[MK[S.model]]){S.rf=0;if(!S.ops.length)frameUp()}$('pFit').scrollTop=0;if(m!=='draw'){view={s:1,x:0,y:0};setView()}say(m==='draw'&&!S.ops.length?'ลากตามเส้นฟ้าได้เลย หรือกด "ลงเส้นตัวให้เลย"':'');ui();refresh()},room=k=>{S.room=k;mode('fit')};
+const mode=m=>{S.mode=m;arm=0;dr=null;ln=null;S.ft=0;sel=0;uiSig='';if(m==='fit'){if(S.room==='make'&&!plain()){S.model=[4,5].includes(S.model)?7:6;S.rf=1;need(MK[S.model])}goFront();if(S.room==='make')sel=main1()}else if(S.rf&&plain!=null&&rig[MK[S.model]]){S.rf=0;if(!S.ops.length)frameUp()}$('pFit').scrollTop=0;if(m!=='draw'){view={s:1,x:0,y:0};setView()}say(m==='draw'&&!S.ops.length?'ลากตามเส้นฟ้าได้เลย หรือกด "ลงเส้นตัวให้เลย"':'');ui();refresh()},room=k=>{S.room=k;mode('fit')};
 $('mMake').onclick=()=>room('make');$('mFit').onclick=()=>room('wear');$('mManga').onclick=()=>{if(S.mode==='fit')mode(S.ops.length?'draw':'pose')};$('mv').onpointerdown=e=>e.stopPropagation();const AJ=()=>fit().filter(i=>i.t==='cu'||i.t==='cl'&&!(i.pair&&i.pair!==i.id));let asig='',held2=0,base=0;
 function adjUI(){const g=AJ(),it=g.find(i=>i.id===sel);if(it)adjUI.last=sel;$('undo').disabled=hsT().length<=base;$('redo').disabled=!fs_().length;$('clear').textContent='คืนผ้าเดิม';$('clear').disabled=!g.some(i=>i.a);const sg=JSON.stringify([g.map(i=>[i.id,i.name]),sel,it?.a?.f,asig0]);if(sg===asig)return;asig=sg;
  $('adn').textContent=g.length?'แตะเสื้อผ้าบนตัว หรือเลือกชื่อ แล้วลากจุดน้ำเงินเพื่อรูดขึ้น ซ้ายขวาแยกกันได้':'หุ่นนี้ยังไม่ได้ใส่ชุดที่ทำเอง ไปห้องแต่งตัวก่อน';$('alist').innerHTML=g.map(i=>`<button data-id="${i.id}" aria-pressed="${i.id===sel}">${esc(nm1(i))}</button>`).join('');if(!it){$('aset').innerHTML='';return}
@@ -937,7 +985,7 @@ $('tGuide').onclick=()=>{S.guide=+!S.guide;refresh()};$('tHead').onclick=()=>{S.
 $('clear').onclick=()=>{if(S.mode==='adj'){setFit(fit().map(i=>i.a?{...i,a:undefined}:i));asig0++;say('คืนผ้าทุกชิ้นแล้ว กด "ย้อน" เพื่อเอากลับ');refresh();return}if(S.mode==='fit'){if(fit().length){setFit([]);sel=0;say((mk0()?'ล้างแล้ว':'ถอดหมดแล้ว')+' กด "ย้อน" เพื่อเอากลับ');refresh()}return}if(!S.ops.length)return;wiped=S.ops;S.ops=[];redo=[];paint();keep();say('ล้างเส้นแล้ว กด "ย้อน" เพื่อเอากลับ'+(S.mode==='draw'&&S.model!==LG&&(S.head||wig())?' ส่วนหน้ากับผมปิดได้ที่ปุ่ม "หน้า" และ "ผม" ในเมนู':''))};
 let dl=null;try{window.claude?.use?.('downloads').then(d=>{dl=d})}catch{}
 $('save').onclick=()=>{const c=mk(1800,2400),x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,1800,2400);x.drawImage($('art'),0,0);if(S.mode!=='draw'){say('ปุ่มนี้บันทึกภาพมังงะ ไปที่มังงะ แล้วเลือก วาดเส้น ก่อน');return}if(!dl&&!window.claude){c.toBlob(b=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='manga-panel.png';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);say('บันทึกภาพแล้ว')},'image/png');return}if(!dl){say('หน้านี้ยังบันทึกไฟล์ไม่ได้ในมุมมองนี้ ลองเปิดหน้าเต็มแล้วกดอีกครั้ง');return}c.toBlob(async b=>{try{await dl.save({filename:'manga-panel.png',data:b});say('บันทึกแล้ว')}catch{say('ยังไม่ได้บันทึก')}},'image/png')};
-function ui(){$('fx').hidden=!S.head||!S.model;$('tx').hidden=!S.wig;$('tWig').hidden=!S.wig;$('tWig').setAttribute('aria-pressed',!!S.hairOn);$('mPose').setAttribute('aria-pressed',S.mode==='pose');$('mDraw').setAttribute('aria-pressed',S.mode==='draw');$('pPose').hidden=S.mode!=='pose';$('pDraw').hidden=S.mode!=='draw';$('pAdj').hidden=S.mode!=='adj';$('mAdj').setAttribute('aria-pressed',S.mode==='adj');$('pFit').hidden=$('fv').hidden=S.mode!=='fit';$('mv').hidden=S.mode==='fit';$('save').hidden=S.mode!=='draw';$('mMake').setAttribute('aria-pressed',mk0());$('mFit').setAttribute('aria-pressed',S.mode==='fit'&&!mk0());$('mManga').setAttribute('aria-pressed',S.mode!=='fit');$('tFit').hidden=!fit().length;$('tFit').setAttribute('aria-pressed',!!S.fitOn);
+function ui(){castUI();$('fx').hidden=!S.head||!S.model;$('tx').hidden=!S.wig;$('tWig').hidden=!S.wig;$('tWig').setAttribute('aria-pressed',!!S.hairOn);$('mPose').setAttribute('aria-pressed',S.mode==='pose');$('mDraw').setAttribute('aria-pressed',S.mode==='draw');$('pPose').hidden=S.mode!=='pose';$('pDraw').hidden=S.mode!=='draw';$('pAdj').hidden=S.mode!=='adj';$('mAdj').setAttribute('aria-pressed',S.mode==='adj');$('pFit').hidden=$('fv').hidden=S.mode!=='fit';$('mv').hidden=S.mode==='fit';$('save').hidden=S.mode!=='draw';$('mMake').setAttribute('aria-pressed',mk0());$('mFit').setAttribute('aria-pressed',S.mode==='fit'&&!mk0());$('mManga').setAttribute('aria-pressed',S.mode!=='fit');$('tFit').hidden=!fit().length;$('tFit').setAttribute('aria-pressed',!!S.fitOn);
  for(const k in OPT)[...$(k).children].forEach(b=>b.setAttribute('aria-pressed',+b.dataset.i===S[k]));[...$('poses').children].forEach(b=>b.setAttribute('aria-pressed',b.dataset.n===S.pose));
  $('tGuide').setAttribute('aria-pressed',!!S.guide);$('tHead').hidden=!S.model;$('tHead').setAttribute('aria-pressed',!!S.head);$('undo').disabled=!S.ops.length&&!wiped;$('clear').disabled=!S.ops.length;$('redo').disabled=!redo.length;$('clear').textContent='ล้างเส้น';if(S.mode==='fit')fitUI();if(S.mode==='adj')adjUI();
  for(const k of['hy','hp','hr','tw'])$(k).value=S.P[k];for(const k of['fov','size','snap','und'])$(k).value=S[k]}
@@ -950,7 +998,7 @@ if(parent!==window){
  let fresh=true;try{fresh=!localStorage.getItem(KEY)}catch{}
  const ready=async()=>{start();if(fresh){fresh=false;S.model=5;S.wig=4;S.hairOn=1}for(let i=0;i<600;i++){need(MK[S.model]);needWig();if(rig[MK[S.model]]&&(!WK[S.wig]||!S.hairOn||wigs[WK[S.wig]]))return;await new Promise(r=>setTimeout(r,50))}throw Error('model')};
  const joints=()=>{const J=skel(),C=camera(),o={};for(const k of[...HK,'head','shL','shR','hiL','hiR'])o[k]=proj(C,J[k]).slice(0,2);return o};
- const as=(q,f)=>{const old=S;S={...old,mode:'draw',cam:{y:0,p:0,s:1.4,t:[0,1,0]},fov:.25,ops:[],size:q.size||6,P:{pel:[0,1,0],hy:0,hp:0,hr:0,...q.P},hL:q.hL??2,hR:q.hR??2,guide:0};try{return f()}finally{S=old}};
+ const as=(q,f)=>{const old=S;S={...old,cast:null,mode:'draw',cam:{y:0,p:0,s:1.4,t:[0,1,0]},fov:.25,ops:[],size:q.size||6,P:{pel:[0,1,0],hy:0,hp:0,hr:0,...q.P},hL:q.hL??2,hR:q.hR??2,guide:0};try{return f()}finally{S=old}};
  const picture=q=>{prep();analyse();fitInk(hf.getContext('2d'),1);const c=mk(W,H),x=c.getContext('2d'),m=mk(GW,GH),y=m.getContext('2d'),d=y.createImageData(GW,GH);let a=GW,b=0,t=GH,e=0;
   for(let i=0;i<GW*GH;i++)if(AN.id[i]){d.data[i*4]=d.data[i*4+1]=d.data[i*4+2]=d.data[i*4+3]=255;const u=i%GW,v=i/GW|0;if(u<a)a=u;if(u>b)b=u;if(v<t)t=v;if(v>e)e=v}
   if(b<a)return null;y.putImageData(d,0,0);x.imageSmoothingQuality='high';x.drawImage(m,0,0,W,H);if(q.col){x.save();x.globalCompositeOperation='source-atop';render(1,W,H);x.drawImage(cg,0,0,W,H);x.restore()}
