@@ -945,5 +945,22 @@ const ro=new ResizeObserver(()=>{const w=desk.clientWidth-28,h=desk.clientHeight
 fitInit();let begun=0;const start=d=>{if(begun)return;begun=1;try{d=d?.P?d:JSON.parse(localStorage.getItem(KEY));if(!d){const o=JSON.parse(localStorage.getItem('manga-desk-1'));if(o)d=o}if(d&&d.model==null){d.model=3;d.hL=d.hR=d.hand||0}}catch{d=null}if(d&&d.v!==4){d.v=4;d.model={0:6,1:7,2:6,3:LG}[d.model]??6;d.sty=0;if(!d.ops?.length){if(d.model===LG)d.model=6;d.head=d.moved=1}}if(d&&d.model<5){d.model=d.model===4?7:6;if(!d.ops?.length)d.moved=1}if(d?.P&&d.cam){const old=d.moved;delete d.moved;S={room:'make',...S,...d};if(!d.room)S.room=(d.fit&&Object.values(d.fit).some(a=>a?.length)||S.closet.length)?'wear':'make';if(S.mode==='fit')S.tp=1,S.tc=TC();if(old)need.fit=1,frameUp()}else need.fit=1,frameUp();ui();if(!gl)say('อุปกรณ์นี้เปิดหุ่น 3D ไม่ได้ (ต้องมี WebGL 2)');else refresh()};
 if(window.claude?.hot?.ready)window.claude.hot.ready(start);else start(window.claude?.hot?.data);
 setTimeout(()=>start(),1500);
+// ---------- bridge: the video desk sends a pose, this page answers with the inked figure
+if(parent!==window){
+ let fresh=true;try{fresh=!localStorage.getItem(KEY)}catch{}
+ const ready=async()=>{start();if(fresh){fresh=false;S.model=5;S.wig=4;S.hairOn=1}for(let i=0;i<600;i++){need(MK[S.model]);needWig();if(rig[MK[S.model]]&&(!WK[S.wig]||!S.hairOn||wigs[WK[S.wig]]))return;await new Promise(r=>setTimeout(r,50))}throw Error('model')};
+ const joints=()=>{const J=skel(),C=camera(),o={};for(const k of[...HK,'head','shL','shR','hiL','hiR'])o[k]=proj(C,J[k]).slice(0,2);return o};
+ const as=(q,f)=>{const old=S;S={...old,mode:'draw',cam:{y:0,p:0,s:1.4,t:[0,1,0]},fov:.25,ops:[],size:q.size||6,P:{pel:[0,1,0],hy:0,hp:0,hr:0,...q.P},hL:q.hL??2,hR:q.hR??2,guide:0};try{return f()}finally{S=old}};
+ const picture=q=>{prep();analyse();fitInk(hf.getContext('2d'),1);const c=mk(W,H),x=c.getContext('2d'),m=mk(GW,GH),y=m.getContext('2d'),d=y.createImageData(GW,GH);let a=GW,b=0,t=GH,e=0;
+  for(let i=0;i<GW*GH;i++)if(AN.id[i]){d.data[i*4]=d.data[i*4+1]=d.data[i*4+2]=d.data[i*4+3]=255;const u=i%GW,v=i/GW|0;if(u<a)a=u;if(u>b)b=u;if(v<t)t=v;if(v>e)e=v}
+  if(b<a)return null;y.putImageData(d,0,0);x.imageSmoothingQuality='high';x.drawImage(m,0,0,W,H);if(q.col){x.save();x.globalCompositeOperation='source-atop';render(1,W,H);x.drawImage(cg,0,0,W,H);x.restore()}
+  x.drawImage(hb,0,0,W,H);x.drawImage(hf,0,0,W,H);for(const p of AN.paths)op(x,{t:'pen',p,w:S.size*Math.min(1,.45+p.length/50),lit:1});for(const p of folds())op(x,{t:'pen',p,w:S.size*.55});
+  const X=Math.max(0,a*K-12),Y=Math.max(0,t*K-12),w=Math.ceil(Math.min(W,b*K+14)-X),h=Math.ceil(Math.min(H,e*K+14)-Y),o=mk(w,h);o.getContext('2d').drawImage(c,-X,-Y);return{o,X,Y,w,h}};
+ const jobs={ready:()=>({}),joints:q=>as(q,()=>({J:joints()})),
+  frame:async q=>{const r=as(q,()=>({J:joints(),p:picture(q)}));if(!r.p)return{J:r.J};const blob=await new Promise(f=>r.p.o.toBlob(f,'image/png'));return{J:r.J,blob,x:r.p.X,y:r.p.Y,w:r.p.w,h:r.p.h}},
+  drag:q=>as(q,()=>{const C=camera(),J=skel(),s=proj(C,J[q.k]);ikSet(q.k,add(J[q.k],add(mul(C.r,(q.x-s[0])/s[3]),mul(C.u,-(q.y-s[1])/s[3]))));const{sp,py,tw,hy,hp,hr,La,Ra,Ll,Rl}=S.P;return{P:{sp,py,tw,hy,hp,hr,La,Ra,Ll,Rl},J:joints()}}),
+  open:()=>{$('mFit').click();refresh();return{}}};
+ let line=Promise.resolve();addEventListener('message',e=>{if(e.source!==parent||!e.data||!jobs[e.data.m])return;const q=e.data;line=line.then(async()=>{let r;try{await ready();r=await jobs[q.m](q)}catch(x){r={error:String(x)}}parent.postMessage({desk:q.n,...r},'*')})});
+ parent.postMessage({desk:0},'*')}
 }
 </script></body></html>

@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="th"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>โต๊ะลอกวิดีโอ</title>
+<meta name="claude:search" content="A rotoscoping desk in Thai: open a video clip, draw lines over it frame by frame, put a posable 3D manga figure on the person in the clip so it copies the movement on every frame and comes out as line art, mark a character so the scenery lines are cleaned away on every frame, and play the drawing back with the clip's own sound. It can sketch rough blue guide lines from the picture automatically, for one frame or the whole clip. Has pen, lasso fill, eraser, onion skin, held drawings, a frame strip and video export. Light-blue animator's desk with a peg bar. Also known as rotoscope, video tracing or draw-over-video tool.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#a6d8ea,#15323e);--panel:light-dark(#fff,#0c1f27);--ink:light-dark(#0e2630,#e6f4f9);--soft:light-dark(#e2f2f8,#1d3e4b);--dim:light-dark(#47626d,#9dbcc8);--red:light-dark(#d42a20,#ff6a5c);--on:light-dark(#fff,#1a0503)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 Anuphan,"Noto Sans Thai",Thonburi,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+button,select,.file{font:inherit;color:inherit;background:var(--soft);border:0;border-radius:8px;min-height:44px;padding:0 12px;cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:var(--panel)}
+button:disabled{opacity:.4;cursor:default}
+.go{background:var(--red)!important;color:var(--on)!important;font-weight:700}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+input[type=range]{width:100%;height:32px;margin:0;accent-color:var(--red)}
+[hidden]{display:none!important}
+#app{height:100%;display:grid;grid-template:auto minmax(0,1fr) auto minmax(0,auto)/minmax(0,1fr)}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body><div id="app">
+
+<style>
+header{display:flex;align-items:center;gap:8px;padding:8px 16px}
+h1{font-size:20px;line-height:1.1;margin:0}
+#name{flex:1;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+header button{background:var(--panel)}
+</style>
+<header><h1>โต๊ะลอกวิดีโอ</h1><span id="name"></span>
+<button id="open" class="go">เปิดคลิป</button><button id="out">ส่งออก</button>
+<input id="file" type="file" accept="video/*,.mp4,.mov,.webm,.m4v" hidden><input id="jfile" type="file" accept=".json,application/json" hidden></header>
+
+<style>
+#stage{position:relative;overflow:hidden;touch-action:none;cursor:crosshair}
+#sheet{position:absolute;left:0;top:0;transform-origin:0 0;background:#fff;box-shadow:0 6px 0 #0002}
+#sheet>*{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#peg{position:absolute;left:50%;top:6px;transform:translateX(-50%);display:flex;gap:42px;align-items:center;pointer-events:none}
+#peg i{width:34px;height:9px;border-radius:5px;background:var(--ink)}#peg i:nth-child(2){width:13px;height:13px;border-radius:50%}
+#tip{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);max-width:92%;width:max-content;background:var(--ink);color:var(--panel);padding:6px 12px;border-radius:8px;font-size:14px;text-align:center;pointer-events:none}
+#fit{position:absolute;right:12px;top:8px;background:var(--panel)}
+</style>
+<main id="stage"><div id="sheet"><video id="v" playsinline webkit-playsinline preload="auto"></video><canvas id="mk"></canvas><canvas id="mo"></canvas><canvas id="on"></canvas><canvas id="ink"></canvas></div>
+<div id="peg"><i></i><i></i><i></i></div><button id="fit" hidden>พอดีจอ</button><div id="tip" role="status"></div></main>
+
+<style>
+#bar{background:var(--panel);padding:8px 16px 0}
+#bar>div{display:flex;align-items:center;gap:6px}
+#play{min-width:76px}#bar button{flex:none}
+#clock{margin-left:auto;text-align:right;font-size:14px;line-height:1.25;font-variant-numeric:tabular-nums}
+#strip{display:block;width:100%;height:52px;margin-top:8px;touch-action:none;cursor:ew-resize;color:var(--ink);border-radius:6px}
+</style>
+<section id="bar"><div><button id="prev" aria-label="เฟรมก่อนหน้า">◀</button><button id="play" class="go">เล่น</button><button id="next" aria-label="เฟรมถัดไป">▶</button><button id="mute" aria-pressed="false">ปิดเสียง</button><span id="clock"></span></div>
+<canvas id="strip" aria-label="แถบเฟรม ลากเพื่อเลื่อน"></canvas><input id="seek" type="range" min="0" value="0" aria-label="ตำแหน่งในคลิป"></section>
+
+<style>
+#panel{background:var(--panel);padding:4px 16px 14px;overflow-y:auto;max-height:38vh}
+.r{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;align-items:center}
+.r>button{flex:1 1 auto}
+.sw{flex:none!important;width:44px;padding:0;border:3px solid var(--panel);box-shadow:0 0 0 1px var(--dim)}
+.sw[aria-pressed=true]{box-shadow:0 0 0 3px var(--red)}
+#pick{width:44px;height:44px;border:0;padding:0;background:none}
+.l{display:grid;grid-template-columns:96px minmax(0,1fr) 44px;gap:8px;align-items:center;font-size:14px;margin-top:4px}
+.l output{text-align:right;font-variant-numeric:tabular-nums}
+#panel h2{font-size:14px;margin:14px 0 0;color:var(--dim);font-weight:600}
+@media(min-width:820px){#app{grid-template:auto minmax(0,1fr) auto/minmax(0,1fr) 288px}header{grid-column:1/3}#panel{grid-column:2;grid-row:2/4;max-height:none}#bar{padding-bottom:6px}}
+#dlg{border:0;border-radius:14px;background:var(--panel);color:var(--ink);padding:20px;width:min(400px,calc(100vw - 32px))}
+#dlg::backdrop{background:#0008}#dlg h2{margin:0 0 8px;font-size:20px}#dlg p{margin:0 0 12px}#dlg button{width:100%;margin-top:8px}
+progress{width:100%;height:14px;accent-color:var(--red)}
+</style>
+<aside id="panel">
+<div class="r"><button id="d1" class="go">ร่างเฟรมนี้</button><button id="dall">ร่างทั้งคลิป</button><button data-t="area">วงแล้วร่าง</button></div>
+<div class="r" id="tools"><button data-t="pen">ปากกา</button><button data-t="fill">ระบายทึบ</button><button data-t="erase">ยางลบ</button></div>
+<div class="r"><button id="undo">ย้อน</button><button id="redo">ทำซ้ำ</button><button id="onion" aria-pressed="true">ภาพซ้อน</button><button id="vhide" aria-pressed="false">ซ่อนวิดีโอ</button></div>
+<label class="l">วิดีโอ<input id="fade" type="range" min="0" max="100" value="70"><output id="fadeo"></output></label>
+<label class="l">ขนาดเส้น<input id="size" type="range" min="2" max="60" value="9"><output id="sizeo"></output></label>
+<div class="r" id="cols"></div>
+<h2>หุ่น 3D แทนการวาดทุกเฟรม</h2>
+<div class="r"><button id="mrun" class="go">ให้หุ่นขยับตามคลิป</button></div>
+<div class="r"><button id="mdress">เลือกและแต่งตัวหุ่น</button><button data-t="pose" id="mpose">จัดท่าหุ่น</button></div>
+<div class="r" id="mopt" hidden><button id="mshow" aria-pressed="true">แสดงหุ่น</button><button id="msolid" aria-pressed="true">ตัวทึบ</button><button id="mcol" aria-pressed="false">ลงสี</button><button id="msm">หุ่นเล็กลง</button><button id="mbig">หุ่นใหญ่ขึ้น</button><button id="mtl">หันซ้าย</button><button id="mtr">หันขวา</button><button id="mback">คืนท่าเฟรมนี้</button><button id="mdel">เอาหุ่นออก</button></div>
+<h2>โฟกัสตัวละคร</h2>
+<div class="r"><button data-t="mark">วงตัวละคร</button><button data-t="madd" id="madd">เติมส่วนขาด</button><button data-t="mcut" id="mcut">ตัดส่วนเกิน</button></div>
+<div class="r"><button id="mall" class="go">คลีนเส้นฉากทั้งคลิป</button></div>
+<div class="r"><button id="mbg" aria-pressed="false">ซ่อนฉากหลัง</button><button id="mclr">ล้างที่วงไว้</button></div>
+<h2>เส้นร่าง</h2>
+<label class="l">รายละเอียด<input id="det" type="range" min="1" max="100" value="45"><output id="deto"></output></label>
+<div class="r"><button id="dhide" aria-pressed="false">ซ่อนเส้นร่าง</button><button id="dreal">ใช้เป็นเส้นจริง</button><button id="ddel">ลบเส้นร่าง</button></div>
+<h2>ภาพในเฟรมนี้</h2>
+<div class="r"><button id="copy">ลอกภาพก่อนหน้ามา</button><button id="blank">เว้นว่าง</button><button id="del">ลบภาพ</button></div>
+<h2>ตั้งค่า</h2>
+<label class="l">เส้นนิ่ง<input id="smooth" type="range" min="0" max="90" value="45"><output id="smootho"></output></label>
+<div class="r"><select id="fps" aria-label="จำนวนภาพต่อวินาที"><option value="6">6 ภาพ/วิ</option><option value="8">8 ภาพ/วิ</option><option value="12" selected>12 ภาพ/วิ</option><option value="24">24 ภาพ/วิ</option></select>
+<select id="rate" aria-label="ความเร็วเล่น"><option value="1">เร็วปกติ</option><option value="0.5">ช้าครึ่งหนึ่ง</option><option value="0.25">ช้ามาก</option></select></div>
+<div class="r"><button id="setin">เริ่มที่เฟรมนี้</button><button id="setout">จบที่เฟรมนี้</button><button id="setall">ใช้ทั้งคลิป</button></div>
+</aside></div>
+<dialog id="dlg"></dialog>
+<style>
+#room{position:fixed;inset:0;display:flex;flex-direction:column;background:var(--panel);visibility:hidden;z-index:-1}
+#room.on{visibility:visible;z-index:5}#room div{display:flex;align-items:center;gap:12px;padding:8px 16px}#room span{flex:1;font-size:14px}#room iframe{flex:1;width:100%;border:0}
+</style>
+<div id="room" inert><div><span>เลือกหุ่น ผม หน้า และชุด แล้วกดเสร็จ หุ่นในคลิปจะเปลี่ยนตาม</span><button id="rdone" class="go">เสร็จแล้ว</button></div></div>
+
+<script>
+{
+const $=i=>document.getElementById(i),v=$('v'),on=$('on'),ink=$('ink'),ic=ink.getContext('2d'),oc=on.getContext('2d'),strip=$('strip'),stage=$('stage'),sheet=$('sheet');
+const COL=['#111111','#ffffff','#d42a20','#1f5fd0','#e8b48c'];
+const mo=$('mo'),moc=mo.getContext('2d');let base=new Map(),pu=new Map(),imgs=new Map(),ai=false,gk=1,showMo=true,solidMo=true,colMo=false,moDirty=false,drag=null,filling=false;
+const mk=$('mk');let masks=new Map(),maskDirty=false,hideBg=false,mw=240,mh=135,mkWas=[];
+let hideR=false,W=1600,H=900,fps=12,total=1,cur=0,inF=0,outF=0,keys=new Map(),hist=[],fut=[],tool='pen',color=COL[0],playing=false,busy=false,view={s:1,x:0,y:0},fitS=1,live=null,isSample=false,clipName='',penSeen=false,msgT=0,url='';
+const sorted=()=>[...keys.keys()].sort((a,b)=>a-b);
+const held=f=>{let r=-1;for(const k of keys.keys())if(k<=f&&k>r)r=k;return r};
+const after=f=>{let r=Infinity;for(const k of keys.keys())if(k>f&&k<r)r=k;return r};
+const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
+const layer=document.createElement('canvas'),lc=layer.getContext('2d'),tint=document.createElement('canvas'),tc=tint.getContext('2d');
+
+// Follow a marked character through the clip. Small frames (long edge 240), plain arrays: rgb = Float32Array(n*3), mask = Uint8Array(n).
+const Seg=(()=>{
+  function blur(rgb,w,h){const o=new Float32Array(rgb.length);for(let y=0;y<h;y++)for(let x=0;x<w;x++)for(let c=0;c<3;c++){let s=0,k=0;for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++){const X=x+i,Y=y+j;if(X<0||Y<0||X>=w||Y>=h)continue;const q=(i?1:2)*(j?1:2);s+=q*rgb[(Y*w+X)*3+c];k+=q}o[(y*w+x)*3+c]=s/k}return o}
+  // colour mixture: k-means centres with a variance each
+  function model(rgb,idx,K=8){
+    const step=Math.max(1,Math.floor(idx.length/2500)),P=[];for(let i=0;i<idx.length;i+=step)P.push(idx[i]*3);if(P.length<K)return null;
+    const C=[],d2=new Float64Array(P.length).fill(1e9);let pick=P[P.length>>1];
+    for(let k=0;k<K;k++){C.push([rgb[pick],rgb[pick+1],rgb[pick+2]]);let best=-1;P.forEach((p,i)=>{const c=C[k],d=(rgb[p]-c[0])**2+(rgb[p+1]-c[1])**2+(rgb[p+2]-c[2])**2;if(d<d2[i])d2[i]=d;if(d2[i]*((i*7919%97)/97+.5)>best){best=d2[i]*((i*7919%97)/97+.5);pick=p}})}
+    let N,V;for(let it=0;it<6;it++){const S=C.map(()=>[0,0,0]);N=C.map(()=>0);V=C.map(()=>0);
+      for(const p of P){let b=0,bd=1e9;for(let k=0;k<K;k++){const c=C[k],d=(rgb[p]-c[0])**2+(rgb[p+1]-c[1])**2+(rgb[p+2]-c[2])**2;if(d<bd){bd=d;b=k}}N[b]++;V[b]+=bd;for(let c=0;c<3;c++)S[b][c]+=rgb[p+c]}
+      if(it<5)for(let k=0;k<K;k++)if(N[k])for(let c=0;c<3;c++)C[k][c]=S[k][c]/N[k]}
+    return C.map((c,k)=>{const v=(N[k]?V[k]/N[k]/3:0)+60;return{c,v,w:N[k]/P.length/Math.pow(v,1.5)}}).filter(g=>g.w>0)}
+  const lik=(m,r,g,b)=>{let s=1e-9;for(const q of m){const d=((r-q.c[0])**2+(g-q.c[1])**2+(b-q.c[2])**2)/q.v;if(d<40)s+=q.w*Math.exp(-d/2)}return s};
+  // smooth labels, but let them change where the picture has an edge
+  function relax(rgb,w,h,u,it=40,lam=2.2){
+    const n=w*h,wr=new Float32Array(n),wd=new Float32Array(n);let m=0;
+    const D=(i,j)=>(rgb[i*3]-rgb[j*3])**2+(rgb[i*3+1]-rgb[j*3+1])**2+(rgb[i*3+2]-rgb[j*3+2])**2;
+    for(let i=0;i<n;i++){if(i%w<w-1)m+=wr[i]=D(i,i+1);if(i+w<n)m+=wd[i]=D(i,i+w)}m=2*m/(2*n)+20;
+    for(let i=0;i<n;i++){wr[i]=i%w<w-1?.08+Math.exp(-wr[i]/m):0;wd[i]=i+w<n?.08+Math.exp(-wd[i]/m):0}
+    const q=new Float32Array(n);for(let i=0;i<n;i++)q[i]=Math.tanh(u[i]/2);
+    for(let t=0;t<it;t++)for(let par=0;par<2;par++)for(let y=0;y<h;y++)for(let x=(y+par)&1;x<w;x+=2){const i=y*w+x;let s=0;if(x)s+=wr[i-1]*q[i-1];if(x<w-1)s+=wr[i]*q[i+1];if(y)s+=wd[i-w]*q[i-w];if(y<h-1)s+=wd[i]*q[i+w];q[i]=Math.tanh(u[i]/2+lam*s/2)}
+    const o=new Uint8Array(n);for(let i=0;i<n;i++)o[i]=q[i]>0?1:0;return o}
+  function parts(m,w,h,v){const n=w*h,id=new Int32Array(n).fill(-1),S=[];for(let i=0;i<n;i++)if(m[i]===v&&id[i]<0){const k=S.length,q=[i];id[i]=k;let c=0,edge=false;while(q.length){const j=q.pop(),x=j%w,y=(j/w)|0;c++;if(!x||!y||x===w-1||y===h-1)edge=true;for(const[o,ok]of[[1,x<w-1],[-1,x>0],[w,y<h-1],[-w,y>0]])if(ok&&m[j+o]===v&&id[j+o]<0){id[j+o]=k;q.push(j+o)}}S.push({c,edge})}return{id,S}}
+  function tidy(m,w,h,min=.06){const a=parts(m,w,h,1),big=Math.max(0,...a.S.map(s=>s.c));{const k=a.S.findIndex(s=>s.c===big),near=grow(m.map((v,i)=>v&&a.id[i]===k?1:0),w,h,Math.round(w*.045)),keep=a.S.map(s=>s.c>=big*.4||s.c===big);for(let i=0;i<m.length;i++)if(m[i]&&near[i]&&a.S[a.id[i]].c>=big*min)keep[a.id[i]]=true;for(let i=0;i<m.length;i++)if(m[i]&&!keep[a.id[i]])m[i]=0}
+    
+    const b=parts(m,w,h,0);for(let i=0;i<m.length;i++)if(!m[i]&&!b.S[b.id[i]].edge&&b.S[b.id[i]].c<w*h*.0012)m[i]=1;return m}
+  function grow(m,w,h,r){let a=m;for(let k=0;k<r;k++){const o=a.slice();for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=y*w+x;if(!a[i]&&((x&&a[i-1])||(x<w-1&&a[i+1])||(y&&a[i-w])||(y<h-1&&a[i+w])))o[i]=1}a=o}return a}
+  const where=(n,f)=>{const o=[];for(let i=0;i<n;i++)if(f(i))o.push(i);return o};
+  // first mark: a loose loop around the character, background colours are learnt from outside it
+  function fromLoop(rgb0,w,h,loop){const rgb=blur(rgb0,w,h),n=w*h,ring=grow(loop,w,h,Math.round(w*.09));let m=loop.slice();
+    const area=where(n,i=>loop[i]).length;let bg=where(n,i=>ring[i]&&!loop[i]);if(bg.length<50)return m;
+    {const B=model(rgb,bg,12),L=i=>lik(B,rgb[i*3],rgb[i*3+1],rgb[i*3+2]),s=bg.map(L).sort((a,b)=>a-b),q=s[Math.floor(s.length*.12)],c=new Uint8Array(n);let k=0;for(let i=0;i<n;i++)if(loop[i]&&L(i)<q){c[i]=1;k++}if(k>area*.1)m=c}
+    // the deeper inside the loop, the more it counts as character
+    const dep=new Float32Array(n);{let a=loop.slice(),k=0;for(;k<200;k++){const o=a.slice();let any=0;for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=y*w+x;if(a[i]){if((x&&!a[i-1])||(x<w-1&&!a[i+1])||(y&&!a[i-w])||(y<h-1&&!a[i+w]))o[i]=0;else{dep[i]=k+1;any=1}}}a=o;if(!any)break}for(let i=0;i<n;i++)dep[i]=Math.min(1,dep[i]/(.45*k+1))}
+    for(let it=0;it<4;it++){const B=model(rgb,bg,10),F=model(rgb,where(n,i=>m[i]),8);if(!F||!B)break;const u=new Float32Array(n);
+      for(let i=0;i<n;i++){const r=rgb[i*3],g=rgb[i*3+1],b=rgb[i*3+2];u[i]=loop[i]?Math.max(-3,Math.min(3,Math.log(lik(F,r,g,b)/lik(B,r,g,b))))*.9-.1+1.8*dep[i]:-9}
+      const k=tidy(relax(rgb,w,h,u),w,h);if(where(n,i=>k[i]).length<area*.12)break;m=k;bg=where(n,i=>ring[i]&&!m[i])}
+    return m}
+  const SP={},spiral=r=>SP[r]||=(()=>{const o=[];for(let j=-r;j<=r;j++)for(let i=-r;i<=r;i++){const near=Math.abs(i)<5&&Math.abs(j)<5;if(near?!((i|j)&1):!(i%3||j%3))o.push([i,j])}return o.sort((a,b)=>a[0]**2+a[1]**2-b[0]**2-b[1]**2)})();
+  const prep=(rgb,w,h)=>({rgb:blur(rgb,w,h)});
+  // next frame: every small patch looks for where it came from in the remembered frames and takes that label
+  function follow(cur,mem,w,h,R){
+    const n=w*h,C=cur.rgb,G=3,gw=Math.ceil(w/G)+1,gh=Math.ceil(h/G)+1,vote=new Float32Array(gw*gh);
+    const prev=mem[0];let x0=w,x1=0,y0=h,y1=0;for(let i=0;i<n;i++)if(prev.m[i]){const x=i%w,y=(i/w)|0;x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)}
+    if(x1<x0)return new Uint8Array(n);x0=Math.max(0,x0-R);x1=Math.min(w-1,x1+R);y0=Math.max(0,y0-R);y1=Math.min(h-1,y1+R);
+    const O=[];for(let j=-4;j<=4;j+=2)for(let i=-4;i<=4;i+=2)O.push([i,j,Math.exp(-(i*i+j*j)/18)]);O.sort((a,b)=>b[2]-a[2]);
+    for(let gy=(y0/G)|0;gy*G<=y1+G&&gy<gh;gy++)for(let gx=(x0/G)|0;gx*G<=x1+G&&gx<gw;gx++){const x=Math.min(w-1,gx*G),y=Math.min(h-1,gy*G);let num=0,den=0;
+      for(const M of mem){const top=[[1e9,0],[1e9,0],[1e9,0],[1e9,0]],r=M.R||R;
+        for(const[di,dj]of spiral(r)){const X=x+di,Y=y+dj;if(X<0||Y<0||X>=w||Y>=h)continue;
+          let s=((X-x)**2+(Y-y)**2)*M.pos;const lim=top[3][0];
+          for(const[i,j,k]of O){const a=Math.min(w-1,Math.max(0,x+i)),b=Math.min(h-1,Math.max(0,y+j)),A=Math.min(w-1,Math.max(0,X+i)),B=Math.min(h-1,Math.max(0,Y+j)),p=(b*w+a)*3,q=(B*w+A)*3;
+            s+=k*(Math.abs(C[p]-M.rgb[q])+Math.abs(C[p+1]-M.rgb[q+1])+Math.abs(C[p+2]-M.rgb[q+2]));if(s>=lim)break}
+          if(s<lim){let t=3;while(t&&top[t-1][0]>s){top[t]=top[t-1];t--}top[t]=[s,M.m[Y*w+X]]}}
+        const s0=top[0][0];for(const[s,l]of top)if(s<1e9){const k=M.k*Math.exp(-(s-s0)/90)*Math.exp(-s0/700);num+=k*l;den+=k}}
+      vote[gy*gw+gx]=den?2*num/den-1:-1}
+    const near=grow(prev.m,w,h,Math.round(R*.8)),F=[],B=[];for(const M of mem){const rg=M.near||(M.near=grow(M.m,w,h,14));F.push(model(M.rgb,where(n,i=>M.m[i]),8));B.push(model(M.rgb,where(n,i=>rg[i]&&!M.m[i]),10))}
+    const u=new Float32Array(n);
+    for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=y*w+x;if(x<x0||x>x1||y<y0||y>y1){u[i]=-6;continue}
+      const fx=Math.min(gw-1.001,x/G),fy=Math.min(gh-1.001,y/G),a=fx|0,b=fy|0,s=fx-a,t=fy-b,g=b*gw+a,v=(vote[g]*(1-s)+vote[g+1]*s)*(1-t)+(vote[g+gw]*(1-s)+vote[g+gw+1]*s)*t;
+      const r=C[i*3],gg=C[i*3+1],bb=C[i*3+2];let L=0,c=0;F.forEach((f,k)=>{if(f&&B[k]){L+=Math.max(-3,Math.min(3,Math.log(lik(f,r,gg,bb)/lik(B[k],r,gg,bb))));c++}});
+      u[i]=2.4*v+(c?.45*L/c:0)-(near[i]?0:2)}
+    return tidy(relax(C,w,h,u,30,1.8),w,h,.03)}
+  return{fromLoop,follow,prep,grow}})();
+
+// Turn detected body points into the mannequin's pose: one unit direction per limb part.
+const Mo=(()=>{
+  const sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],mid=(a,b)=>[(a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2],nrm=a=>{const l=Math.hypot(...a)||1;return[a[0]/l,a[1]/l,a[2]/l]},cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],wrap=a=>Math.atan2(Math.sin(a),Math.cos(a)),cl=(x,a,b)=>Math.min(b,Math.max(a,x));
+  const PAIR=[[1,4],[2,5],[3,6],[7,8],[9,10]];for(let i=11;i<33;i+=2)PAIR.push([i,i+1]);
+  // list[f] = {l:[[x,y,z,vis]], w:[[x,y,z]]} in frame fractions, or null
+  function clean(list,W,H){const n=list.length,A=list.map(r=>{if(!r)return null;const s=[];for(const[i,j]of[[11,23],[12,24],[23,25],[24,26],[25,27],[26,28],[11,12],[11,13],[12,14]])s.push([Math.hypot((r.l[i][0]-r.l[j][0])*W,(r.l[i][1]-r.l[j][1])*H),Math.hypot(r.w[i][0]-r.w[j][0],r.w[i][1]-r.w[j][1])]);let a=0,b=0;for(const[u,v]of s){a+=u*v;b+=v*v}return{k:a/(b||1),q:r.l.map((p,i)=>[p[0]*W,p[1]*H,r.w[i][2],Math.max(.02,p[3])])}});
+    // left and right sometimes trade places for a frame or two
+    let prev=null;for(const a of A){if(!a)continue;if(prev){const cost=(q,p)=>[11,12,23,24,25,26,27,28].reduce((s,i)=>s+Math.hypot(q[i][0]-p[i][0],q[i][1]-p[i][1])+.5*a.k*Math.abs(q[i][2]-p[i][2]),0),sw=a.q.slice();for(const[i,j]of PAIR){sw[i]=a.q[j];sw[j]=a.q[i]}if(cost(sw,prev)<cost(a.q,prev)*.55)a.q=sw}prev=a.q}
+    const G=(f,get,sg)=>{let s=null,w=0;for(let d=-Math.ceil(sg*3);d<=sg*3;d++){const a=A[f+d];if(!a)continue;const[v,c]=get(a),g=Math.exp(-d*d/(2*sg*sg))*c;s=s?s.map((x,i)=>x+v[i]*g):v.map(x=>x*g);w+=g}return w>1e-6?s.map(x=>x/w):null};
+    return A.map((a,f)=>{if(!a)return null;const q=a.q.map((_,i)=>{const r=G(f,z=>[z.q[i].slice(0,3),z.q[i][3]**2],i<11?1.1:.8);return[...r,a.q[i][3]]});return{q,k:G(f,z=>[[z.k],1],4)[0]}})}
+  function pose(a){const k=a.k,P=i=>[a.q[i][0]/k,-a.q[i][1]/k,-a.q[i][2]],v=i=>a.q[i][3],d=(i,j)=>nrm(sub(P(j),P(i)));
+    const hip=mid(P(23),P(24)),sh=mid(P(11),P(12)),sp=nrm(sub(sh,hip));
+    const yaw=(X,up)=>{const x=nrm(sub(X,up.map(u=>u*(X[0]*up[0]+X[1]*up[1]+X[2]*up[2])))),f=cross(x,[0,1,0]);return Math.atan2(f[0],f[2])};
+    const up=nrm([sp[0],sp[1]+1.2,sp[2]]),py=yaw(sub(P(23),P(24)),up),cy=yaw(sub(P(11),P(12)),sp),tw=cl(wrap(cy-py),-1,1);
+    // the face: ears give its side axis, nose against ears gives where it looks
+    const ears=mid(P(7),P(8)),ex=nrm(sub(P(7),P(8))),n=sub(P(0),ears);let f=nrm(sub(n,ex.map(u=>u*(n[0]*ex[0]+n[1]*ex[1]+n[2]*ex[2]))));const ya=Math.atan2(f[0],f[2]),hy=cl(wrap(ya-py-tw),-1.3,1.3),hp=cl(-Math.asin(cl(f[1],-1,1))-.18,-.6,.6),hr=cl(Math.asin(cl(ex[1],-1,1)),-.55,.55);
+    const arm=(s,e,w,ix,pk)=>{const u=d(s,e),l=d(e,w);let h=nrm(sub(mid(P(ix),P(pk)),P(w)));const c=h[0]*l[0]+h[1]*l[1]+h[2]*l[2];if(v(w)<.5||c<.2)h=l;return[u,l,nrm([h[0]+l[0]*.6,h[1]+l[1]*.6,h[2]+l[2]*.6])]};
+    const leg=(h,kn,an,he,to)=>{const t=d(h,kn),s=d(kn,an);let o=d(he,to);if(v(to)<.3)o=nrm(sub([Math.sin(py),-.3,Math.cos(py)],[0,0,0]));return[t,s,o]};
+    return[...sp,...arm(11,13,15,19,17).flat(),...arm(12,14,16,20,18).flat(),...leg(23,25,27,29,31).flat(),...leg(24,26,28,30,32).flat(),py,tw,hy,hp,hr]}
+  const NV=39,names=['La','Ra','Ll','Rl'];
+  const pack=P=>[...P.sp,...names.flatMap(n=>P[n].flat()),P.py,P.tw,P.hy,P.hp,P.hr];
+  const open=a=>{const P={sp:nrm(a.slice(0,3))};names.forEach((n,i)=>P[n]=[0,1,2].map(j=>nrm(a.slice(3+i*9+j*3,6+i*9+j*3))));[P.py,P.tw,P.hy,P.hp,P.hr]=a.slice(NV);return P};
+  // where the figure sits: scale and shift that lay its joints over the detected ones
+  const JM=[['shL',11,2],['shR',12,2],['hiL',23,2],['hiR',24,2],['knL',25,1],['knR',26,1],['anL',27,1],['anR',28,1]];
+  function place(J,a,kFix){let sw=0,mx=[0,0],mq=[0,0];const R=JM.map(([n,i,w])=>[J[n],a.q[i],w*Math.max(.05,a.q[i][3])]);for(const[j,q,w]of R){sw+=w;for(let e=0;e<2;e++){mx[e]+=j[e]*w;mq[e]+=q[e]*w}}mx=mx.map(x=>x/sw);mq=mq.map(x=>x/sw);let A=0,B=0;for(const[j,q,w]of R)for(let e=0;e<2;e++){A+=w*(j[e]-mx[e])*(q[e]-mq[e]);B+=w*(j[e]-mx[e])**2}const k=kFix||Math.max(.02,A/B);return[k,mq[0]-k*mx[0],mq[1]-k*mx[1]]}
+  return{clean,pose,pack,open,place,wrap}})();
+
+const LOOPS=['area','mark','madd','mcut'];
+// ---------- drawing
+function stroke(c,s){
+  const p=s.p;if(!p.length)return;
+  c.save();c.globalCompositeOperation=s.t==='erase'?'destination-out':'source-over';c.strokeStyle=c.fillStyle=s.c;c.lineCap=c.lineJoin='round';
+  if(LOOPS.includes(s.t)){c.setLineDash([14,12]);c.strokeStyle='#d42a20';c.lineWidth=5;c.beginPath();p.forEach((q,i)=>i?c.lineTo(q[0],q[1]):c.moveTo(q[0],q[1]));c.closePath();c.stroke()}
+  else if(s.t==='fill'){c.beginPath();p.forEach((q,i)=>i?c.lineTo(q[0],q[1]):c.moveTo(q[0],q[1]));c.closePath();c.fill()}
+  else if(p.length<3){c.beginPath();c.arc(p[0][0],p[0][1],Math.max(.6,s.w*p[0][2]/2),0,7);c.fill();if(p[1]){c.lineWidth=s.w*p[1][2];c.beginPath();c.moveTo(p[0][0],p[0][1]);c.lineTo(p[1][0],p[1][1]);c.stroke()}}
+  else{let a=p[0];for(let i=1;i<p.length;i++){const q=p[i],n=p[i+1],m=n?[(q[0]+n[0])/2,(q[1]+n[1])/2]:q;c.lineWidth=Math.max(.8,s.w*q[2]);c.beginPath();c.moveTo(a[0],a[1]);c.quadraticCurveTo(q[0],q[1],m[0],m[1]);c.stroke();a=m}}
+  c.restore()}
+const paint=(c,list)=>{c.clearRect(0,0,W,H);for(const s of list)if(!(s.r&&hideR))stroke(c,s)};
+function ghost(k,col,a){paint(tc,keys.get(k)||[]);tc.save();tc.globalCompositeOperation='source-in';tc.fillStyle=col;tc.fillRect(0,0,W,H);tc.restore();oc.globalAlpha=a;oc.drawImage(tint,0,0);oc.globalAlpha=1}
+let shown=-2;
+function render(){drawMask();drawMo();
+  const h=held(cur);
+  if(playing||busy){if(h!==shown){shown=h;oc.clearRect(0,0,W,H);paint(ic,h<0?[]:keys.get(h))}return}
+  shown=-2;oc.clearRect(0,0,W,H);
+  const has=keys.has(cur),b=has?held(cur-1):h,n=after(cur),o=$('onion').getAttribute('aria-pressed')==='true';
+  if(b>=0&&(o||!has))ghost(b,'#1683c4',.5);
+  if(n<Infinity&&o)ghost(n,'#e5352b',.28);
+  paint(lc,has?keys.get(cur):[]);flip()}
+function flip(){ic.clearRect(0,0,W,H);ic.drawImage(layer,0,0);if(live)stroke(ic,live)}
+
+// ---------- state and history
+const setKey=(f,x,m)=>{if(m==='p'){x?pu.set(f,x):pu.delete(f);stale(f);return}const t=m?masks:keys;x?t.set(f,x):t.delete(f);if(m)maskDirty=true};
+function batch(list){if(!list.length)return;hist.push(list);if(hist.length>300)hist.shift();fut=[];for(const e of list)setKey(e[0],e[2],e[3]);saveInk();ui()}
+const commit=(f,next)=>batch([[f,keys.get(f),next]]);
+function step(from,to,ix){if(playing)stop();const l=from.pop();if(!l)return;to.push(l);for(const e of l)setKey(e[0],e[ix],e[3]);saveInk();go(l.length>1?cur:l[0][0])}
+function say(t,ms=3200){$('tip').textContent=t;$('tip').hidden=!t;clearTimeout(msgT);msgT=setTimeout(hint,ms)}
+function hint(){let t='';if(!playing&&!busy){const h=held(cur);
+  if(tool==='pose')t='ลากจุดเพื่อขยับแขนขา ลากจุดกลางสะโพกเพื่อย้ายทั้งตัว';else if(base.size&&!keys.has(cur))t='';else if(!keys.size)t=isSample?'คลิปตัวอย่าง: วาดทับได้เลย หรือกด "เปิดคลิป" เพื่อใช้คลิปของคุณ':'วาดทับวิดีโอได้เลย แล้วกด ▶ ไปเฟรมถัดไป';
+  else if(!keys.has(cur)&&h>=0)t='เฟรมนี้ค้างภาพจากเฟรม '+(h+1)+' ไว้ เริ่มวาดเพื่อเปลี่ยนภาพ'}
+  $('tip').textContent=t;$('tip').hidden=!t}
+function ui(){
+  $('undo').disabled=!hist.length;$('redo').disabled=!fut.length;$('play').textContent=playing?'หยุด':'เล่น';
+  const anyR=[...keys.values()].some(l=>l.some(s=>s.r));for(const i of['dhide','dreal','ddel'])$(i).disabled=!anyR;$('mopt').hidden=!base.size;$('mback').disabled=!pu.has(cur);$('mall').disabled=$('mbg').disabled=$('mclr').disabled=!masks.size;$('madd').disabled=$('mcut').disabled=!masks.has(cur);$('copy').disabled=held(cur-1)<0;$('del').disabled=!keys.has(cur);
+  const s=cur/fps;$('clock').textContent='เฟรม '+(cur+1)+'/'+total;$('clock').append(document.createElement('br'),s.toFixed(2)+' วิ · '+keys.size+' ภาพ');
+  $('seek').max=total-1;$('seek').value=cur;drawStrip()}
+function refresh(){render();ui();hint()}
+
+// ---------- video time
+let want=null;
+const timeOf=f=>Math.min((f+.5)/fps,Math.max(0,v.duration-.02));
+function seek(t){want=t;if(!v.seeking){const w=want;want=null;v.currentTime=w}}
+v.addEventListener('seeked',()=>{if(want!==null&&!playing&&!busy)seek(want)});
+function go(f,stay){if(busy)return;if(playing&&!stay)stop();cur=clamp(f,0,total-1);seek(timeOf(cur));refresh()}
+async function play(){
+  if(busy||playing)return;if(cur<inF||cur>=outF)cur=inF;
+  want=null;v.currentTime=cur/fps;v.playbackRate=+$('rate').value;
+  try{playing=true;ui();hint();await v.play();requestAnimationFrame(tick)}catch(e){playing=false;refresh();say('เล่นไม่ได้ ลองกดอีกครั้ง')}}
+function stop(){playing=false;v.pause();cur=clamp(cur,inF,outF);seek(timeOf(cur));refresh()}
+function tick(){if(!playing)return;
+  if(v.ended||v.currentTime>=(outF+1)/fps){cur=inF;v.currentTime=inF/fps;if(v.paused)v.play().catch(stop)}
+  else if(!v.seeking)cur=clamp(Math.floor(v.currentTime*fps+.001),0,total-1);
+  render();ui();requestAnimationFrame(tick)}
+
+// ---------- frame strip: playhead stays in the middle, drag the frames under it
+const CW=16;
+function drawStrip(){const r=devicePixelRatio||1,w=strip.clientWidth,h=52;if(!w)return;if(strip.width!==Math.round(w*r)||strip.height!==h*r){strip.width=Math.round(w*r);strip.height=h*r}
+  const c=strip.getContext('2d'),st=getComputedStyle(strip).color,red=getComputedStyle($('play')).backgroundColor;c.setTransform(r,0,0,r,0,0);c.clearRect(0,0,w,h);
+  const x0=w/2-CW/2,a=Math.max(0,cur-Math.ceil(w/2/CW)-1),b=Math.min(total-1,cur+Math.ceil(w/2/CW)+1);
+  c.font='12px Anuphan,sans-serif';c.textAlign='center';let k=held(a);
+  for(let f=a;f<=b;f++){const x=x0+(f-cur)*CW,inn=f>=inF&&f<=outF,has=keys.has(f);if(has)k=f;
+    c.fillStyle=st;c.globalAlpha=inn?.13:.04;c.fillRect(x+1,18,CW-2,30);
+    if(k>=0&&keys.get(k).length){c.globalAlpha=inn?(has?1:.3):.15;has?c.fillRect(x+1,18,CW-2,30):c.fillRect(x,31,CW,4)}
+    else if(has){c.globalAlpha=.9;c.lineWidth=1.5;c.strokeStyle=st;c.strokeRect(x+2,19,CW-4,28)}
+    if(pu.has(f)){c.globalAlpha=1;c.fillStyle=red;c.beginPath();c.arc(x+CW/2,21,4,0,7);c.fill();c.fillStyle=st}
+    if(masks.has(f)){c.globalAlpha=masks.get(f).user?1:.55;c.fillStyle=red;c.fillRect(x,masks.get(f).user?44:47,CW,masks.get(f).user?8:3);c.fillStyle=st}
+    if(f%fps===0){c.globalAlpha=.75;c.fillText(f/fps+' วิ',x+CW/2,12)}}
+  c.globalAlpha=1;c.strokeStyle=red;c.lineWidth=3;c.strokeRect(x0-.5,16.5,CW+1,33)}
+let sd=null;
+strip.onpointerdown=e=>{if(busy)return;strip.setPointerCapture(e.pointerId);if(playing)stop();sd={x:e.clientX,f:cur,m:false}};
+strip.onpointermove=e=>{if(!sd)return;const d=e.clientX-sd.x;if(Math.abs(d)>5)sd.m=true;if(sd.m){const f=clamp(sd.f-Math.round(d/CW),0,total-1);if(f!==cur)go(f)}};
+strip.onpointerup=e=>{if(sd&&!sd.m){const b=strip.getBoundingClientRect();go(sd.f+Math.round((e.clientX-b.left-b.width/2)/CW))}sd=null};strip.onpointercancel=()=>sd=null;
+$('seek').oninput=e=>go(+e.target.value);
+
+// ---------- view: fit, zoom, pan
+function place(){sheet.style.transform=`translate(${view.x}px,${view.y}px) scale(${view.s})`;$('fit').hidden=Math.abs(view.s-fitS)<.001}
+function fit(){const w=stage.clientWidth,h=stage.clientHeight;fitS=Math.max(.05,Math.min((w-24)/W,(h-36)/H));view={s:fitS,x:(w-W*fitS)/2,y:26+(h-36-H*fitS)/2};place()}
+function zoom(k,px,py){const s=clamp(view.s*k,fitS*.5,fitS*12);k=s/view.s;view={s,x:px-(px-view.x)*k,y:py-(py-view.y)*k};place()}
+const local=e=>{const b=stage.getBoundingClientRect();return[e.clientX-b.left,e.clientY-b.top]};
+stage.addEventListener('wheel',e=>{e.preventDefault();zoom(Math.exp(-e.deltaY*.0015),...local(e))},{passive:false});
+$('fit').onclick=fit;new ResizeObserver(()=>{fit();drawStrip()}).observe(stage);
+
+// ---------- pointer input
+const pts=new Map();let pan=null,liveId=null;
+for(const t of['touchstart','touchmove'])stage.addEventListener(t,e=>{if(!e.target.closest('button'))e.preventDefault()},{passive:false});
+const pos=e=>{const[x,y]=local(e);return[(x-view.x)/view.s,(y-view.y)/view.s]};
+const press=e=>e.pointerType==='pen'?clamp(.15+e.pressure*1.25,.15,1.4):1;
+stage.onpointerdown=e=>{if(busy||e.target.closest('button'))return;
+  if(e.pointerType==='pen')penSeen=true;stage.setPointerCapture(e.pointerId);pts.set(e.pointerId,local(e));
+  if(e.pointerType==='touch'&&pts.size===2){live=null;liveId=null;flip();pan=null;if(drag)poseUp(false);return}
+  if(pts.size>1&&e.pointerType!=='pen')return;
+  if(e.button===1||(e.pointerType==='touch'&&penSeen)){pan=e.pointerId;return}
+  if(e.button!==0)return;if(playing)stop();if(tool==='pose'){if(!poseDown(e))pan=e.pointerId;return}
+  const q=pos(e);liveId=e.pointerId;live={t:tool,c:color,w:+$('size').value*(tool==='erase'?2.5:1),p:[[q[0],q[1],press(e)]]};flip()};
+stage.onpointermove=e=>{const o=pts.get(e.pointerId);if(!o)return;const n=local(e);
+  if(drag&&drag.id===e.pointerId){poseMove(e);pts.set(e.pointerId,n);return}
+  if(e.pointerId===liveId&&live){const k=1-$('smooth').value/100;const ev=e.getCoalescedEvents?.()||[];
+    for(const c of ev.length?ev:[e]){const q=pos(c),l=live.p[live.p.length-1],x=l[0]+(q[0]-l[0])*k,y=l[1]+(q[1]-l[1])*k;if(Math.hypot(x-l[0],y-l[1])>1.2)live.p.push([x,y,l[2]+(press(c)-l[2])*.5])}
+    flip()}
+  else if(pan===e.pointerId){view.x+=n[0]-o[0];view.y+=n[1]-o[1];place()}
+  else if(pts.size===2&&liveId===null&&pan===null){const q=[...pts].find(z=>z[0]!==e.pointerId)[1],d=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+    view.x+=(n[0]-o[0])/2;view.y+=(n[1]-o[1])/2;zoom(d(n,q)/Math.max(1,d(o,q)),(n[0]+q[0])/2,(n[1]+q[1])/2)}
+  pts.set(e.pointerId,n)};
+const lift=(e,ok)=>{pts.delete(e.pointerId);if(drag&&drag.id===e.pointerId){poseUp(ok);return}if(pan===e.pointerId)pan=null;if(e.pointerId!==liveId)return;
+  const s=live;live=null;liveId=null;if(!s||!ok){flip();return}
+  if(s.p.length>1){const q=pos(e),l=s.p[s.p.length-1];if(e.pointerType!=='touch'||Math.hypot(q[0]-l[0],q[1]-l[1])<200)s.p.push([q[0],q[1],l[2]])}
+  if(LOOPS.includes(s.t)){flip();if(s.p.length>5)s.t==='area'?draftHere(s.p):markHere(s.t,s.p);return}
+  if(s.t==='fill'&&s.p.length<3){flip();return}
+  if(s.t==='pen'&&e.pointerType!=='pen'){const n=s.p.length,m=Math.min(7,n/3);s.p.forEach((q,i)=>{const d=Math.min(i,n-1-i);if(n>4&&d<m)q[2]*=.3+.7*d/m})}
+  s.p=s.p.map(q=>[+q[0].toFixed(1),+q[1].toFixed(1),+q[2].toFixed(2)]);
+  commit(cur,[...(keys.get(cur)||[]),s]);refresh()};
+stage.onpointerup=e=>lift(e,true);stage.onpointercancel=e=>lift(e,false);
+
+// ---------- controls
+function pickTool(t){tool=t;document.querySelectorAll('[data-t]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===t));drawMask();drawMo()}
+document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{pickTool(b.dataset.t);if(b.dataset.t==='pose'){startPose();return}const m={area:'ลากวงรอบส่วนที่อยากให้ร่าง',mark:'ลากวงรอบตัวละครทั้งตัว ให้ชิดขอบตัวพอประมาณ',madd:'ลากวงส่วนของตัวละครที่ยังขาด',mcut:'ลากวงส่วนที่เกินมา'}[b.dataset.t];if(m)say(m,6000)});
+const NAMES=['ดำ','ขาว','แดง','น้ำเงิน','ผิว'];
+$('cols').innerHTML=COL.map((c,i)=>`<button class="sw" style="background:${c}" data-c="${c}" aria-label="สี${NAMES[i]}"></button>`).join('')+'<input id="pick" type="color" value="#7a4fa3" aria-label="เลือกสีเอง">';
+function pickCol(c){color=c;document.querySelectorAll('.sw').forEach(b=>b.setAttribute('aria-pressed',b.dataset.c===c));if(tool==='erase'||LOOPS.includes(tool)||tool==='pose')pickTool('pen')}
+$('cols').onclick=e=>e.target.dataset.c&&pickCol(e.target.dataset.c);$('pick').oninput=e=>pickCol(e.target.value);
+const sl=(id,f)=>{const g=()=>{$(id+'o').textContent=$(id).value;f?.(+$(id).value)};$(id).oninput=g;g()};
+let hideV=false;const showV=()=>{v.style.opacity=hideV?0:$('fade').value/100;$('vhide').setAttribute('aria-pressed',hideV)};$('vhide').onclick=()=>{hideV=!hideV;showV()};sl('fade',()=>{hideV=false;showV()});sl('size');sl('smooth');sl('det');
+$('undo').onclick=()=>step(hist,fut,1);$('redo').onclick=()=>step(fut,hist,2);
+$('onion').onclick=()=>{$('onion').setAttribute('aria-pressed',$('onion').getAttribute('aria-pressed')!=='true');render()};
+$('prev').onclick=()=>go(cur-1);$('next').onclick=()=>go(cur+1);$('play').onclick=()=>playing?stop():play();
+$('mute').onclick=()=>{v.muted=!v.muted;$('mute').setAttribute('aria-pressed',v.muted)};
+$('copy').onclick=()=>{if(playing)stop();const b=held(cur-1);if(b<0)return;commit(cur,[...(keys.get(cur)||[]),...keys.get(b)]);refresh()};
+$('blank').onclick=()=>{if(playing)stop();commit(cur,[]);refresh();say('เฟรมนี้ว่าง ภาพก่อนหน้าจะหยุดค้างตรงนี้')};
+$('del').onclick=()=>{if(playing)stop();if(keys.has(cur)){commit(cur,undefined);refresh()}};
+$('rate').onchange=()=>v.playbackRate=+$('rate').value;
+$('setin').onclick=()=>{if(playing)stop();inF=cur;if(outF<=inF)outF=total-1;saveInk();ui();say('เล่นและส่งออกเริ่มที่เฟรม '+(inF+1))};
+$('setout').onclick=()=>{if(playing)stop();outF=cur;if(inF>=outF)inF=0;saveInk();ui();say('เล่นและส่งออกจบที่เฟรม '+(outF+1))};
+$('setall').onclick=()=>{inF=0;outF=total-1;saveInk();ui()};
+$('fps').onchange=()=>{if(playing)stop();const n=+$('fps').value,m=new Map();for(const k of sorted())m.set(Math.floor(k*n/fps+1e-6),keys.get(k));
+  if(m.size<keys.size){$('fps').value=fps;say('ลดไม่ได้ เพราะมีภาพที่วาดไว้ถี่กว่านั้น จะทำให้ภาพหาย',5000);return}
+  const mm=new Map();for(const[k,x]of masks)mm.set(Math.floor(k*n/fps+1e-6),x);masks=mm;maskDirty=true;const obase=base,oldF=fps,oend=Math.max(-1,...base.keys());
+  const r=n/fps,t=cur/fps;keys=m;hist=[];fut=[];fps=n;count();if(oend>=0){base=new Map();for(let f=0;f<total;f++){const b=obase.get(Math.min(oend,Math.floor(f*oldF/n+1e-6)));if(b)base.set(f,b)}pu=new Map([...pu].map(([k,x])=>[Math.floor(k*n/oldF+1e-6),x]));imgs.clear();moDirty=true}inF=clamp(Math.round(inF*r),0,total-1);outF=clamp(Math.round((outF+1)*r)-1,inF,total-1);saveInk();go(Math.floor(t*n+1e-6))};
+const count=()=>total=Math.max(1,Math.floor(v.duration*fps+.01));
+addEventListener('keydown',e=>{if($('dlg').open||busy||/SELECT/.test(e.target.tagName))return;const k=e.key.toLowerCase(),c=e.ctrlKey||e.metaKey;
+  if(c&&k==='z'){e.preventDefault();e.shiftKey?$('redo').click():$('undo').click()}else if(c&&k==='y'){e.preventDefault();$('redo').click()}else if(c)return;
+  else if(k===' '){e.preventDefault();$('play').click()}else if(k==='arrowleft'||k==='arrowright'){if(e.target.type==='range'&&e.target.id!=='seek')return;e.preventDefault();go(cur+(k==='arrowleft'?-1:1))}
+  else if(k==='b')pickTool('pen');else if(k==='g')pickTool('fill');else if(k==='e')pickTool('erase');else if(k==='o')$('onion').click();else if(k==='v')$('vhide').click()});
+
+// ---------- autosave in this browser (clip + lines)
+const idb=new Promise(r=>{try{const q=indexedDB.open('roto-desk',1);q.onupgradeneeded=()=>q.result.createObjectStore('k');q.onsuccess=()=>r(q.result);q.onerror=()=>r(null)}catch{r(null)}});
+const put=async(k,x)=>{const d=await idb;if(!d)return false;return new Promise(r=>{try{const t=d.transaction('k','readwrite');t.objectStore('k').put(x,k);t.oncomplete=()=>r(true);t.onerror=t.onabort=()=>r(false)}catch{r(false)}})};
+const get=async k=>{const d=await idb;if(!d)return;return new Promise(r=>{try{const q=d.transaction('k').objectStore('k').get(k);q.onsuccess=()=>r(q.result);q.onerror=()=>r()}catch{r()}})};
+const pack=()=>({v:1,name:clipName,fps,inF,outF,W,H,keys:[...keys]});
+let st=0,ready=false;
+function saveInk(){if(!ready)return;clearTimeout(st);st=setTimeout(()=>{put('ink',pack());saveMasks();saveMo()},400)}
+addEventListener('pagehide',()=>{if(ready){put('ink',pack());saveMasks();saveMo()}});
+
+// ---------- opening a clip
+const once=(ev,ms=15000)=>new Promise((r,j)=>{const t=setTimeout(()=>j(Error('timeout')),ms);v.addEventListener(ev,()=>{clearTimeout(t);r()},{once:true});v.addEventListener('error',()=>{clearTimeout(t);j(Error('video'))},{once:true})});
+async function load(blob,name,saved){
+  ready=false;playing=false;v.pause();const nu=URL.createObjectURL(blob);
+  const p=once('loadedmetadata');v.src=nu;v.load();await p;
+  if(!v.videoWidth)throw Error('video');
+  if(!isFinite(v.duration)){const q=once('durationchange');v.currentTime=1e7;await q}
+  if(url)URL.revokeObjectURL(url);url=nu;clipName=name;$('name').textContent=name;
+  const r=1600/Math.max(v.videoWidth,v.videoHeight);W=Math.round(v.videoWidth*r/2)*2;H=Math.round(v.videoHeight*r/2)*2;
+  for(const c of[mk,mo,on,ink,layer,tint]){c.width=W;c.height=H}sheet.style.width=W+'px';sheet.style.height=H+'px';
+  keys=new Map(saved?.keys||[]);await loadMasks(saved);await loadMo(saved);hist=[];fut=[];fps=saved?.fps||+$('fps').value;$('fps').value=fps;count();inF=clamp(saved?.inF||0,0,total-1);outF=clamp(saved?.outF??total-1,inF,total-1);cur=inF;
+  ready=true;fit();go(cur)}
+async function openClip(f){say('กำลังเปิดคลิป…',20000);const had={b:url,n:clipName};
+  try{await load(f,f.name);isSample=false;const ok=await put('clip',{blob:f,name:f.name});await put('ink',pack());maskDirty=true;saveMasks();moDirty=true;saveMo();hint();
+    if(!ok)say('คลิปนี้ใหญ่เกินที่เบราว์เซอร์จะจำไว้ให้ ถ้าปิดหน้าต้องเปิดคลิปใหม่ ควรส่งออกไฟล์งานเก็บไว้',7000)}
+  catch(e){if(had.b){try{const b=await(await get('clip'))?.blob;const s=await get('ink');b?await load(b,had.n,s):await sample(s)}catch{}}
+    say('เบราว์เซอร์นี้เปิดคลิปนี้ไม่ได้ ลองแปลงเป็น MP4 (H.264) ก่อน',8000)}}
+async function sample(s){const r=await fetch('sample.mp4');if(!r.ok)throw Error('sample');await load(await r.blob(),'คลิปตัวอย่าง',s?.name==='คลิปตัวอย่าง'?s:null);isSample=true;hint()}
+const dlg=$('dlg');
+function ask(title,text,btns){dlg.replaceChildren();const h=document.createElement('h2'),p=document.createElement('p');h.textContent=title;p.textContent=text;dlg.append(h,p);
+  for(const[t,f,c]of btns){const b=document.createElement('button');b.textContent=t;if(c)b.className=c;b.onclick=()=>{dlg.close();f?.()};dlg.append(b)}if(!dlg.open)dlg.showModal()}
+const choose=()=>{$('file').value='';$('file').click()};
+function accept(f){if(!f)return;keys.size||base.size?ask('เปลี่ยนคลิป?','เส้นและท่าหุ่นที่ทำไว้กับคลิปนี้จะหายไป',[['เปิดคลิปใหม่',()=>openClip(f),'go'],['ยกเลิก']]):openClip(f)}
+$('open').onclick=()=>{if(playing)stop();choose()};$('file').onchange=e=>accept(e.target.files[0]);
+addEventListener('dragover',e=>e.preventDefault());addEventListener('drop',e=>{e.preventDefault();if(!busy)accept([...e.dataTransfer.files].find(f=>f.type.startsWith('video')))});
+
+// ---------- automatic rough lines: edges of the video frame, traced into ordinary strokes
+const ec=document.createElement('canvas'),ex=ec.getContext('2d',{willReadFrequently:true});
+function edges(poly){
+  const k=560/Math.max(W,H),w=ec.width=Math.round(W*k),h=ec.height=Math.round(H*k),N=w*h,d=$('det').value/100;
+  ex.drawImage(v,0,0,w,h);const px=ex.getImageData(0,0,w,h).data,mag=new Float32Array(N),dir=new Uint8Array(N),t=new Float32Array(N);
+  for(let ch=0;ch<3;ch++){let a=new Float32Array(N);for(let i=0;i<N;i++)a[i]=px[i*4+ch];
+    for(let r=0;r<2;r++){for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=y*w+x,l=x?i-1:i,l2=x>1?i-2:l,q=x<w-1?i+1:i,q2=x<w-2?i+2:q;t[i]=(a[l2]+4*a[l]+6*a[i]+4*a[q]+a[q2])/16}
+      for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=y*w+x,l=y?i-w:i,l2=y>1?i-2*w:l,q=y<h-1?i+w:i,q2=y<h-2?i+2*w:q;a[i]=(t[l2]+4*t[l]+6*t[i]+4*t[q]+t[q2])/16}}
+    for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){const i=y*w+x,gx=a[i-w+1]+2*a[i+1]+a[i+w+1]-a[i-w-1]-2*a[i-1]-a[i+w-1],gy=a[i+w-1]+2*a[i+w]+a[i+w+1]-a[i-w-1]-2*a[i-w]-a[i-w+1],m=Math.hypot(gx,gy);
+      if(m>mag[i]){mag[i]=m;dir[i]=Math.round(((Math.atan2(gy,gx)+Math.PI)%Math.PI)/(Math.PI/4))%4}}}
+  const hi=150*Math.pow(.1,d),lo=hi*.4,off=[1,w+1,w,w-1],e=new Uint8Array(N),q=[];
+  for(let y=2;y<h-2;y++)for(let x=2;x<w-2;x++){const i=y*w+x,m=mag[i],o=off[dir[i]];if(m>lo&&m>=mag[i-o]&&m>mag[i+o]){e[i]=1;if(m>hi)q.push(i)}}
+  const nb=[1,-1,w,-w,w+1,w-1,-w+1,-w-1];for(const i of q)e[i]=2;while(q.length){const i=q.pop();for(const o of nb)if(e[i+o]===1){e[i+o]=2;q.push(i+o)}}
+  let mask=null;if(poly){ex.fillStyle='#000';ex.clearRect(0,0,w,h);ex.beginPath();poly.forEach((p,i)=>i?ex.lineTo(p[0]*k,p[1]*k):ex.moveTo(p[0]*k,p[1]*k));ex.fill();mask=ex.getImageData(0,0,w,h).data}
+  for(let i=0;i<N;i++)e[i]=e[i]===2&&(!mask||mask[i*4+3]>127)?1:0;
+  const deg=i=>{let n=0;for(const o of nb)n+=e[i+o];return n},walk=i=>{const l=[i];e[i]=0;let pd=0;for(;;){let b=0,bs=-9;for(const o of nb)if(e[i+o]){const dx=((i+o)%w)-(i%w),dy=Math.floor((i+o)/w)-Math.floor(i/w),sc=pd?(dx*pd[0]+dy*pd[1])/Math.hypot(dx,dy):-Math.abs(dx*dy);if(sc>bs){bs=sc;b=o}}
+      if(!b)return l;i+=b;e[i]=0;l.push(i);const j=l[Math.max(0,l.length-5)];pd=[i%w-j%w,Math.floor(i/w)-Math.floor(j/w)]}};
+  const out=[],min=34-26*d,wd=+$('size').value*.6,add=l=>{if(l.length<min)return;const P=l.map(i=>[i%w+.5,Math.floor(i/w)+.5]),n=P.length,r=[];
+    for(let i=0;;i=Math.min(n-1,i+5)){let x=0,y=0,c=0;const R=Math.min(3,i,n-1-i);for(let j=i-R;j<=i+R;j++){x+=P[j][0];y+=P[j][1];c++}const z=Math.min(i,n-1-i);r.push([Math.round(x/c/k),Math.round(y/c/k),z<6?.45+.09*z:1]);if(i===n-1)break}
+    out.push({t:'pen',c:'#3f97d3',w:wd,r:1,p:r})};
+  for(let i=w+1;i<N-w-1;i++)if(e[i]&&deg(i)===1)add(walk(i));
+  for(let i=w+1;i<N-w-1;i++)if(e[i])add(walk(i).concat(walk(i).slice(1)));
+  return out}
+const settle=async()=>{const t=performance.now();while((v.seeking||want!==null||v.readyState<2)&&performance.now()-t<6000)await new Promise(r=>setTimeout(r,15))};
+const inked=(f,l,keep)=>[...l,...(keys.get(f)||[]).filter(s=>keep||!s.r)];
+async function draftHere(poly){if(playing)stop();await settle();const f=cur,l=edges(poly);
+  if(!l.length)return say('ไม่เจอเส้น ลองเพิ่ม "รายละเอียด"');showR();commit(f,inked(f,l,!!poly));refresh();if(poly)pickTool('pen');say('ร่างให้ '+l.length+' เส้น วาดทับได้เลย')}
+function showR(){hideR=false;$('dhide').setAttribute('aria-pressed',false)}
+$('d1').onclick=()=>draftHere();
+$('dall').onclick=()=>{if(playing)stop();const n=outF-inF+1;ask('ร่างทั้งคลิป?','จะร่างเส้นให้ '+n+' เฟรม (ช่วงที่เลือกไว้) เส้นที่คุณวาดเองยังอยู่ครบ'+(n>400?' คลิปยาวมาก แนะนำให้ตั้งจุดเริ่มและจบให้สั้นลงก่อน':''),[['เริ่มร่าง',draftAll,'go'],['ยกเลิก']])};
+// ---------- focus on one character: mark it once, follow it, drop automatic lines outside it
+function size(){const k=240/Math.max(W,H);mw=Math.round(W*k);mh=Math.round(H*k)}
+function grab(){ec.width=mw;ec.height=mh;ex.drawImage(v,0,0,mw,mh);const p=ex.getImageData(0,0,mw,mh).data,o=new Float32Array(mw*mh*3);for(let i=0,j=0;i<p.length;i+=4){o[j++]=p[i];o[j++]=p[i+1];o[j++]=p[i+2]}return o}
+function raster(poly){ec.width=mw;ec.height=mh;const k=mw/W;ex.beginPath();poly.forEach((p,i)=>i?ex.lineTo(p[0]*k,p[1]*k):ex.moveTo(p[0]*k,p[1]*k));ex.fill();const d=ex.getImageData(0,0,mw,mh).data,o=new Uint8Array(mw*mh);for(let i=0;i<o.length;i++)o[i]=d[i*4+3]>127?1:0;return o}
+const isAuto=s=>s.r||s.a||(s.t==='pen'&&s.p.length>3&&s.p.every(q=>q[0]%1===0&&q[1]%1===0));
+function clip(list,m){const g=Seg.grow(m,mw,mh,2),k=mw/W,inn=q=>g[Math.min(mh-1,Math.max(0,Math.floor(q[1]*k)))*mw+Math.min(mw-1,Math.max(0,Math.floor(q[0]*k)))],out=[];
+  for(const s of list){let run=[];const end=()=>{if(run.length>2)out.push(run.length===s.p.length?s:{...s,p:run.map((q,i)=>i&&i<run.length-1?q:[q[0],q[1],Math.min(q[2],.5)])});run=[]};for(const q of s.p)inn(q)?run.push(q):end();end()}return out}
+function focused(f,m,draft){const l=keys.get(f)||[],au=l.filter(isAuto),real=au.filter(s=>!s.r);if(!au.length&&!draft)return null;
+  return[...(real.length?[]:clip(edges(),m)),...clip(real,m),...l.filter(s=>!isAuto(s))]}
+async function markHere(kind,poly){if(playing)stop();await settle();const f=cur,loop=raster(poly),old=masks.get(f);let m;
+  if(kind==='mark')m=Seg.fromLoop(grab(),mw,mh,loop);else{m=(old||new Uint8Array(mw*mh)).slice();for(let i=0;i<m.length;i++)if(loop[i])m[i]=kind==='madd'?1:0}
+  if(!m.includes(1))return say('วงเล็กเกินไป ลองวงใหม่ให้รอบตัวละคร');m.user=1;
+  const ch=[[f,old,m,1]],l=focused(f,m,false);if(l)ch.push([f,keys.get(f),l]);batch(ch);refresh();say('ส่วนที่สว่างคือตัวละคร ขาดหรือเกินแก้ได้ แล้วกด "คลีนเส้นฉากทั้งคลิป"',8000)}
+async function cleanAll(){if(playing)stop();const us=[...masks].filter(e=>e[1].user&&e[0]>=inF&&e[0]<=outF).map(e=>e[0]).sort((a,b)=>a-b);
+  if(!us.length)return say('วงตัวละครในเฟรมใดเฟรมหนึ่งของช่วงนี้ก่อน');
+  const back=cur,g=progress('กำลังตามตัวละคร…'),ch=[],n=outF-inF+1,R=Math.round(Math.max(mw,mh)*.09)&~1;let done=0,lost=0;busy=true;
+  const at=async f=>{want=null;if(v.seeking)await settle();v.currentTime=timeOf(f);await settle();await new Promise(r=>setTimeout(r))};
+  const fin=(f,m)=>{if(!m.user)ch.push([f,masks.get(f),m,1]);const l=focused(f,m,true);ch.push([f,keys.get(f),l.length||keys.has(f)?l:undefined]);g.set(++done/n)};
+  try{for(let i=0;i<us.length&&!g.quit;i++){const u=us[i],m0=masks.get(u),a=i?Math.floor((us[i-1]+u)/2)+1:inF,b=i<us.length-1?Math.floor((u+us[i+1])/2):outF;
+    await at(u);const p0={rgb:Seg.prep(grab(),mw,mh).rgb,m:m0};fin(u,m0);
+    for(const d of[1,-1]){let prev=p0;const first={...p0,k:.7,pos:.05,R:Math.round(R*1.3)&~1};for(let f=u+d;f>=a&&f<=b&&!g.quit;f+=d){await at(f);const c=Seg.prep(grab(),mw,mh);c.m=Seg.follow(c,[{...prev,k:1,pos:.12},first],mw,mh,R);fin(f,c.m);if(c.m.includes(1))prev=c;else lost++}}}
+  }catch(e){console.error(e);busy=false;g.end();go(back);return say('คลีนไม่สำเร็จ ลองอีกครั้ง')}
+  busy=false;const q=g.quit;g.end();if(!q){showR();batch(ch);pickTool('pen')}go(back);
+  say(q?'ยกเลิกแล้ว':lost?'คลีนแล้ว แต่หาตัวละครไม่เจอ '+lost+' เฟรม วงเพิ่มที่เฟรมนั้นแล้วกดคลีนอีกครั้ง':'คลีนแล้ว '+n+' เฟรม ถ้าเฟรมไหนเพี้ยน วงใหม่ที่เฟรมนั้นแล้วกดคลีนอีกครั้ง',8000)}
+$('mall').onclick=cleanAll;
+$('mbg').onclick=()=>{hideBg=!hideBg;$('mbg').setAttribute('aria-pressed',hideBg);drawMask();if(hideBg&&!masks.has(cur))say('เฟรมนี้ยังไม่ได้ตามตัวละคร กด "คลีนเส้นฉากทั้งคลิป" ก่อน')};
+$('mclr').onclick=()=>{if(playing)stop();batch([...masks].map(([f,m])=>[f,m,undefined,1]));refresh();say('ล้างแล้ว กดย้อนได้')};
+function drawMask(){const x=mk.getContext('2d'),m=masks.get(cur),edit=!playing&&!busy&&LOOPS.indexOf(tool)>0,key=m&&(hideBg||edit)?m:null,k2=hideBg;
+  if(key===mkWas[0]&&k2===mkWas[1]&&mk.width===mkWas[2])return;mkWas=[key,k2,mk.width];x.clearRect(0,0,W,H);if(!key)return;
+  const s=document.createElement('canvas');s.width=mw;s.height=mh;const c=s.getContext('2d'),d=c.createImageData(mw,mh),col=hideBg?[255,255,255,255]:[10,40,70,175];
+  for(let i=0;i<m.length;i++)if(!m[i])for(let j=0;j<4;j++)d.data[i*4+j]=col[j];else if(hideBg)d.data[i*4]=d.data[i*4+1]=d.data[i*4+2]=255;
+  c.putImageData(d,0,0);x.imageSmoothingQuality='high';x.drawImage(s,0,0,W,H)}
+const bits=m=>{const o=new Uint8Array(Math.ceil(m.length/8));for(let i=0;i<m.length;i++)if(m[i])o[i>>3]|=1<<(i&7);return o};
+function saveMasks(){if(!maskDirty)return;maskDirty=false;put('mask',{name:clipName,mw,mh,l:[...masks].map(([f,m])=>[f,bits(m),m.user||0])})}
+async function loadMasks(saved){size();masks=new Map();mkWas=[];if(!saved)return;const d=await get('mask');if(!d||d.name!==saved.name||d.mw!==mw||d.mh!==mh)return;
+  for(const[f,b,u]of d.l){const m=new Uint8Array(mw*mh);for(let i=0;i<m.length;i++)m[i]=b[i>>3]>>(i&7)&1;if(u)m.user=1;masks.set(f,m)}}
+
+// ---------- 3D figure from the manga desk, moved by the person in the clip
+// base: one pose per frame (39 direction numbers, 5 angles, scale, x, y). pu: poses fixed by hand; they ease into the frames around them.
+let deskF=null,deskUp=null,seq=0;const waits=new Map();
+addEventListener('message',e=>{if(!deskF||e.source!==deskF.contentWindow||e.data?.desk==null)return;if(!e.data.desk)return deskUp();const w=waits.get(e.data.desk);waits.delete(e.data.desk);w&&(e.data.error?w[1](Error(e.data.error)):w[0](e.data))});
+let deskReady=null;
+function desk(m,q={}){deskReady||=new Promise((r,j)=>{deskUp=r;deskF=document.createElement('iframe');deskF.title='โต๊ะลอกมังงะ';deskF.src='../index.html';$('room').append(deskF);setTimeout(()=>{j(Error('desk'));},30000)}).catch(e=>{deskF.remove();deskF=null;deskReady=null;throw e});
+  return deskReady.then(()=>new Promise((r,j)=>{const n=++seq;waits.set(n,[r,j]);deskF.contentWindow.postMessage({m,n,...q},'*')}))}
+const NP=44,mixA=(a,b,t)=>a.map((x,i)=>x+(b[i]-x)*t);
+function poseAt(f){const b=base.get(f);if(!b||pu.has(f))return pu.get(f)||b;let l=-1,r=1e9;for(const k of pu.keys()){if(k<f&&k>l)l=k;if(k>f&&k<r)r=k}
+  const D=k=>{const u=pu.get(k),c=base.get(k)||b;return u.map((x,i)=>x-c[i])};let wl=l>=0?1:0,wr=r<1e9?1:0;
+  if(ai){const e=d=>{const t=Math.max(0,1-d/7);return t*t*(3-2*t)};wl*=e(f-l);wr*=e(r-f);const s=wl+wr;if(s>1){wl/=s;wr/=s}}else if(wl&&wr){wr=(f-l)/(r-l);wl=1-wr}
+  let o=b;if(wl){const d=D(l);o=o.map((x,i)=>x+d[i]*wl)}if(wr){const d=D(r);o=o.map((x,i)=>x+d[i]*wr)}return o}
+const spot=(a,J)=>{const[k,x,y]=a.slice(NP),p=J?.pel||[450,590];return[k*gk,x+k*p[0]*(1-gk),y+k*p[1]*(1-gk)]};
+const penSize=()=>{let s=0,n=0;for(const b of base.values()){s+=b[NP];n++}return Math.min(13,Math.max(1.8,5.5/(s/n*gk)))};
+function stale(f){moDirty=true;if(ai&&f!=null){for(const[k,x]of imgs)if(Math.abs(k-f)<8)x.old=true}else for(const x of imgs.values())x.old=true;fill()}
+const todo=()=>{let b=-1,bd=1e9;for(const f of base.keys()){const i=imgs.get(f);if(i&&!i.old)continue;const d=Math.abs(f-cur);if(d<bd){bd=d;b=f}}return b};
+async function make(f){const a=poseAt(f),had=imgs.get(f);if(had)had.old=false;const r=await desk('frame',{P:Mo.open(a),size:penSize(),col:colMo});if(!base.has(f))return;const n=imgs.get(f);
+  const it={blob:r.blob,x:r.x,y:r.y,w:r.w,h:r.h,J:r.J,old:n?n.old:false};if(r.blob)it.bmp=await createImageBitmap(r.blob);imgs.set(f,it);trim();if(f===cur)drawMo()}
+function trim(){const k=[...imgs].filter(e=>e[1].bmp);if(k.length<=96)return;k.sort((a,b)=>Math.abs(b[0]-cur)-Math.abs(a[0]-cur));for(const[,i]of k.slice(0,k.length-90)){i.bmp.close();i.bmp=null}}
+async function fill(){if(filling)return;filling=true;try{for(;;){if(playing||busy||drag||$('room').classList.contains('on')){await new Promise(r=>setTimeout(r,150));if(!base.size)break;continue}const f=todo();if(f<0)break;await make(f);await new Promise(r=>setTimeout(r))}}catch(e){console.error(e);say('เปิดหุ่นไม่สำเร็จ อุปกรณ์นี้อาจไม่รองรับ WebGL 2',6000)}filling=false}
+async function fillAll(){const n=base.size;if(todo()<0)return true;const g=progress('กำลังวาดหุ่น…');try{while(filling&&!g.quit&&todo()>=0){g.set([...base.keys()].filter(f=>imgs.get(f)&&!imgs.get(f).old).length/n);await new Promise(r=>setTimeout(r,100))}for(let f;!g.quit&&(f=todo())>=0;)await make(f)}catch(e){console.error(e)}const q=g.quit;g.end();return!q&&todo()<0}
+const HAND=[['pel'],['neck'],['elL','shL'],['wrL','elL'],['tiL','wrL'],['elR','shR'],['wrR','elR'],['tiR','wrR'],['knL','hiL'],['anL','knL'],['toL','anL'],['knR','hiR'],['anR','knR'],['toR','anR']];
+let moWas='';
+function drawMo(){const i=imgs.get(cur),edit=tool==='pose'&&!playing&&!busy&&base.has(cur);moc.clearRect(0,0,W,H);mo.style.mixBlendMode=solidMo?'normal':'multiply';
+  if(!base.has(cur)||!showMo)return;for(let d=1;d<9;d++){const n=imgs.get(cur+d);if(n?.blob&&!n.bmp&&!n.wait){n.wait=1;createImageBitmap(n.blob).then(b=>{n.bmp=b;n.wait=0;trim()})}}
+  if(!i)return;const a=drag?drag.a:poseAt(cur),J=drag?.J||i.J,[k,x,y]=spot(a,J);
+  if(i.bmp){moc.imageSmoothingQuality='high';moc.globalAlpha=drag&&drag.k!=='pel'?.35:1;moc.drawImage(i.bmp,x+i.x*k,y+i.y*k,i.w*k,i.h*k);moc.globalAlpha=1}
+  else if(i.blob&&!i.wait){i.wait=1;createImageBitmap(i.blob).then(b=>{i.bmp=b;i.wait=0;drawMo()})}
+  if(edit){const u=1/view.s;moc.lineWidth=3*u;moc.strokeStyle='#e5352b';const at=n=>[x+J[n][0]*k,y+J[n][1]*k];for(const[n,p]of HAND)if(p){moc.beginPath();moc.moveTo(...at(p));moc.lineTo(...at(n));moc.stroke()}
+    for(const[n]of HAND){const q=at(n);moc.beginPath();moc.arc(q[0],q[1],(n==='pel'?11:8)*u,0,7);moc.fillStyle=n==='pel'?'#1f5fd0':'#e5352b';moc.fill();moc.lineWidth=2.5*u;moc.strokeStyle='#fff';moc.stroke()}}}
+function poseDown(e){const i=imgs.get(cur);if(!i||!base.has(cur)||!showMo)return false;const a=poseAt(cur).slice(),[k,x,y]=spot(a,i.J),q=pos(e);let b=(e.pointerType==='mouse'?22:38)/view.s,h=null;
+  for(const[n]of HAND){const d=Math.hypot(x+i.J[n][0]*k-q[0],y+i.J[n][1]*k-q[1]);if(d<b){b=d;h=n}}if(!h)return false;drag={id:e.pointerId,k:h,a,J:i.J,q,f:cur,go:null,run:false,moved:false};return true}
+function poseMove(e){const q=pos(e),d=drag;d.moved=true;if(d.k==='pel'){d.a[NP+1]+=q[0]-d.q[0];d.a[NP+2]+=q[1]-d.q[1];d.q=q;drawMo();return}d.go=q;if(!d.run)pull(d)}
+async function pull(d){d.run=true;try{while(d.go){const q=d.go;d.go=null;const[k,x,y]=spot(d.a,d.J),r=await desk('drag',{P:Mo.open(d.a),k:d.k,x:(q[0]-x)/k,y:(q[1]-y)/k});
+  // keep the hip where it was on the page
+  const p=Mo.pack(r.P),s=d.a.slice(NP);d.a=[...p,...s];d.J=r.J;if(drag===d)drawMo()}}catch(e){console.error(e)}d.run=false}
+async function poseUp(ok){const d=drag;if(!d)return;while(d.run)await new Promise(r=>setTimeout(r,10));drag=null;if(ok&&d.moved)keepPose(d.f,d.a);else drawMo()}
+function keepPose(f,a){batch([[f,pu.get(f),a.map(x=>+x.toFixed(4)),'p']]);drawMo();hint()}
+function stand(){const m=masks.get(cur);let x=W/2,y=H*.52,h=Math.min(H*.8,W*1.1);if(m){let a=mw,b=0,t=mh,e=0;m.forEach((v,i)=>{if(v){a=Math.min(a,i%mw);b=Math.max(b,i%mw);t=Math.min(t,i/mw|0);e=Math.max(e,i/mw|0)}});const k=W/mw;x=(a+b)/2*k;y=(t+e)/2*k;h=(e-t)*k}
+  const k=h/760;return[...Mo.pack({sp:[0,1,0],La:[[.3,-.95,0],[.16,-.98,.1],[.06,-.99,.12]],Ra:[[-.3,-.95,0],[-.16,-.98,.1],[-.06,-.99,.12]],Ll:[[.07,-1,.03],[.03,-1,-.04],[.25,-.35,.9]],Rl:[[-.07,-1,.03],[-.03,-1,-.04],[-.25,-.35,.9]],py:0,tw:0,hy:0,hp:0,hr:0}),k,x-450*k,y-620*k]}
+function startPose(){if(playing)stop();showMo=true;$('mshow').setAttribute('aria-pressed',true);if(!base.size){const s=stand();ai=false;gk=1;for(let f=inF;f<=outF;f++)base.set(f,s);moDirty=true;imgs.clear();fill();ui();saveInk();say('กำลังเปิดหุ่น… จัดท่าเฟรมหลักๆ ห่างกันสัก 4-6 เฟรม ระบบเติมท่าระหว่างกลางให้',9000)}else if(!base.has(cur))say('เฟรมนี้อยู่นอกช่วงที่มีหุ่น');else hint()}
+let tracker=null;
+function loadTracker(){return tracker||=(async()=>{await new Promise((r,j)=>{const e=document.createElement('script');e.src='pose/pose.js';e.onload=r;e.onerror=()=>j(Error('load'));document.head.append(e)});// binary parts travel as JSON (base64), since artifact pages serve only common file types
+  const parts={};await Promise.all(['pose_landmark_full.tflite','pose_web.binarypb','pose_solution_packed_assets.data'].map(async f=>{const r=await fetch('pose/'+f.replace('.','_')+'.json');if(!r.ok)throw Error(f);const s=atob((await r.json())[0].data),b=new Uint8Array(s.length);for(let i=0;i<b.length;i++)b[i]=s.charCodeAt(i);parts[f]=URL.createObjectURL(new Blob([b]))}));
+  const p=new window.Pose({locateFile:f=>parts[f]||'pose/'+f});p.setOptions({modelComplexity:1,smoothLandmarks:false,enableSegmentation:false,minDetectionConfidence:.4,minTrackingConfidence:.4});
+  let R=null;p.onResults(r=>R=r);await p.initialize();return async c=>{R=null;await p.send({image:c});return R?.poseWorldLandmarks&&R.poseLandmarks?R:null}})().catch(e=>{tracker=null;throw e})}
+const shot=document.createElement('canvas');
+function person(f){const m=masks.get(f);let b=[0,0,1,1];if(m&&m.includes(1)){let a=mw,c=0,t=mh,e=0;for(let i=0;i<m.length;i++)if(m[i]){const x=i%mw,y=i/mw|0;if(x<a)a=x;if(x>c)c=x;if(y<t)t=y;if(y>e)e=y}const p=Math.max(c-a,e-t)*.18+4;b=[Math.max(0,(a-p)/mw),Math.max(0,(t-p)/mh),Math.min(1,(c+p)/mw),Math.min(1,(e+p)/mh)]}
+  const w=(b[2]-b[0])*v.videoWidth,h=(b[3]-b[1])*v.videoHeight,k=Math.min(3,720/Math.max(w,h));shot.width=Math.round(w*k);shot.height=Math.round(h*k);shot.getContext('2d').drawImage(v,b[0]*v.videoWidth,b[1]*v.videoHeight,w,h,0,0,shot.width,shot.height);return b}
+async function mocap(){if(playing)stop();const back=cur,g=progress('กำลังเปิดตัวจับท่า… ครั้งแรกโหลดราว 18 MB'),n=outF-inF+1,list=[];busy=true;let found=0,err='';
+  try{const see=await loadTracker();dlg.firstChild.textContent='กำลังจับท่าคนในคลิป…';
+    for(let f=inF;f<=outF&&!g.quit;f++){want=null;if(v.seeking)await settle();v.currentTime=timeOf(f);await settle();const b=person(f),r=await see(shot);if(r)found++;
+      list.push(r&&{l:r.poseLandmarks.map(p=>[b[0]+p.x*(b[2]-b[0]),b[1]+p.y*(b[3]-b[1]),p.z,p.visibility??1]),w:r.poseWorldLandmarks.map(p=>[p.x,p.y,p.z])});g.set((f-inF+1)/n*.7)}
+    if(!g.quit&&found>=Math.max(1,n*.15)){const A=Mo.clean(list,W,H),raw=A.map(a=>a&&Mo.pose(a)),out=[];
+      for(let i=0;i<n&&!g.quit;i++){if(!raw[i]){out.push(null);continue}const{J}=await desk('joints',{P:Mo.open(raw[i])});out.push({J,a:A[i],k:Mo.place(J,A[i])[0]});g.set(.7+.25*i/n)}
+      if(!g.quit){const ks=out.map((o,i)=>{if(!o)return 0;let s=0,w=0;for(let d=-12;d<=12;d++){const q=out[i+d];if(q){const e=Math.exp(-d*d/50);s+=q.k*e;w+=e}}return s/w});
+        const fin=out.map((o,i)=>o&&[...raw[i],...Mo.place(o.J,o.a,ks[i])]);
+        // turn angles run on without jumping a full circle
+        let p=null;for(const q of fin)if(q){if(p)q[39]=p[39]+Mo.wrap(q[39]-p[39]);p=q}
+        base=new Map();pu=new Map();imgs.clear();ai=true;gk=1;
+        for(let i=0;i<n;i++){let q=fin[i];if(!q){let a=i,b=i;while(a>=0&&!fin[a])a--;while(b<n&&!fin[b])b++;q=a<0?fin[b]:b>=n?fin[a]:mixA(fin[a],fin[b],(i-a)/(b-a))}base.set(inF+i,q.map(x=>+x.toFixed(4)))}}}
+  }catch(e){console.error(e);err=String(e?.message||e)}
+  busy=false;const q=g.quit;g.end();showMo=true;$('mshow').setAttribute('aria-pressed',true);go(back);
+  if(q)return say('ยกเลิกแล้ว');if(err)return say('เปิดตัวจับท่าไม่สำเร็จ ใช้ "จัดท่าหุ่น" จัดเองเฟรมหลักๆ แทนได้',8000);
+  if(found<Math.max(1,n*.15))return say('หาคนในคลิปไม่เจอ ระบบนี้จับคนจริงที่เห็นเกือบเต็มตัว ถ้าเป็นการ์ตูนให้กด "จัดท่าหุ่น" จัดเองเฟรมหลักๆ',10000);
+  moDirty=true;saveInk();ui();const t=await fillAll();drawMo();say(t?'หุ่นขยับตามแล้ว '+n+' เฟรม กดเล่นดู เฟรมไหนเพี้ยนกด "จัดท่าหุ่น" แล้วลากแก้':'ท่าพร้อมแล้ว หุ่นจะค่อยๆ ขึ้นทีละเฟรม',8000);fill()}
+$('mrun').onclick=()=>base.size&&pu.size?ask('จับท่าใหม่?','ท่าที่แก้เองไว้จะหายไป',[['จับท่าใหม่',mocap,'go'],['ยกเลิก']]):mocap();
+$('mdress').onclick=async()=>{if(playing)stop();$('room').inert=false;$('room').classList.add('on');try{await desk('open')}catch(e){shut();say('เปิดโต๊ะลอกมังงะไม่สำเร็จ',6000)}};
+const shut=()=>{$('room').inert=true;$('room').classList.remove('on')};$('rdone').onclick=()=>{shut();if(base.size)stale()};
+const tog=(id,get,set)=>$(id).onclick=()=>{set(!get());$(id).setAttribute('aria-pressed',get());moDirty=true;saveInk();drawMo()};
+tog('mshow',()=>showMo,x=>showMo=x);tog('msolid',()=>solidMo,x=>solidMo=x);tog('mcol',()=>colMo,x=>{colMo=x;stale()});
+const scale=k=>()=>{gk=Math.min(4,Math.max(.25,gk*k));moDirty=true;saveInk();drawMo();clearTimeout(scale.t);scale.t=setTimeout(()=>stale(),700)};$('msm').onclick=scale(1/1.05);$('mbig').onclick=scale(1.05);
+const turn=d=>()=>{if(!base.has(cur))return;const a=poseAt(cur).slice(),c=Math.cos(d),s=Math.sin(d);for(let i=0;i<39;i+=3){const x=a[i],z=a[i+2];a[i]=x*c+z*s;a[i+2]=-x*s+z*c}a[39]+=d;keepPose(cur,a)};$('mtl').onclick=turn(-.26);$('mtr').onclick=turn(.26);
+$('mback').onclick=()=>{batch([[cur,pu.get(cur),undefined,'p']]);drawMo()};
+$('mdel').onclick=()=>ask('เอาหุ่นออก?','ท่าหุ่นทุกเฟรมจะหายไป เส้นที่วาดไว้ยังอยู่',[['เอาออก',()=>{base=new Map();pu=new Map();imgs.clear();moDirty=true;hist=hist.filter(l=>l[0][3]!=='p');fut=fut.filter(l=>l[0][3]!=='p');if(tool==='pose')pickTool('pen');saveInk();refresh()},'go'],['ยกเลิก']]);
+function saveMo(){if(!moDirty)return;moDirty=false;put('mo',{name:clipName,W,H,ai,gk,solidMo,colMo,showMo,base:[...base],pu:[...pu]})}
+async function loadMo(saved){base=new Map();pu=new Map();imgs.clear();drag=null;gk=1;if(!saved)return;const d=await get('mo');if(!d||d.name!==saved.name||d.W!==W||d.H!==H)return;base=new Map(d.base);pu=new Map(d.pu);({ai,gk,solidMo,colMo,showMo}=d);for(const[i,x]of[['mshow',showMo],['msolid',solidMo],['mcol',colMo]])$(i).setAttribute('aria-pressed',x);if(base.size)setTimeout(fill,300)}
+
+function progress(t){let quit=false;dlg.replaceChildren();const h=document.createElement('h2'),p=document.createElement('progress'),b=document.createElement('button');h.textContent=t;p.max=1;p.value=0;b.textContent='ยกเลิก';b.onclick=()=>quit=true;dlg.append(h,p,b);dlg.oncancel=e=>{e.preventDefault();quit=true};if(!dlg.open)dlg.showModal();return{set:x=>p.value=x,get quit(){return quit},end(){dlg.oncancel=null;dlg.close()}}}
+async function draftAll(){const back=cur,g=progress('กำลังร่างเส้น…'),list=[];busy=true;
+  try{for(let f=inF;f<=outF&&!g.quit;f++){want=null;if(v.seeking)await settle();v.currentTime=timeOf(f);await settle();const l=edges();if(l.length)list.push([f,keys.get(f),inked(f,l)]);g.set((f-inF+1)/(outF-inF+1))}}catch(e){console.error(e)}
+  busy=false;const q=g.quit;g.end();if(!q){showR();batch(list)}go(back);say(q?'ยกเลิกแล้ว':'ร่างให้ '+list.length+' เฟรมแล้ว กดเล่นดูได้เลย',5000)}
+$('dhide').onclick=()=>{hideR=!hideR;$('dhide').setAttribute('aria-pressed',hideR);shown=-2;render()};
+const eachR=(fn)=>{if(playing)stop();const l=[];for(const[f,x]of keys)if(x.some(s=>s.r)){const y=fn(x);l.push([f,x,y.length?y:undefined])}batch(l);refresh()};
+$('dreal').onclick=()=>{showR();eachR(x=>x.map(s=>{if(!s.r)return s;const{r,...o}=s;return{...o,a:1,c:color}}));say('เปลี่ยนเส้นร่างทุกเฟรมเป็นเส้นจริงแล้ว')};
+$('ddel').onclick=()=>{eachR(x=>x.filter(s=>!s.r));say('ลบเส้นร่างทุกเฟรมแล้ว กดย้อนได้')};
+
+// ---------- export
+const dl=window.claude?.use?window.claude.use('downloads').catch(()=>null):null;
+async function save(blob,name){
+  if(!dl){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),6e4);return}
+  const d=await dl;if(!d)return say('หน้านี้บันทึกไฟล์ไม่ได้ ลองเปิดในเบราว์เซอร์',6000);
+  try{await d.save({filename:name,data:blob});say('บันทึกแล้ว')}catch(e){if(e?.code==='declined'){say('ยังไม่ได้บันทึก');return}say(e?.code==='host_unavailable'?'แอปนี้บันทึกไฟล์ไม่ได้ เปิดหน้านี้ในเบราว์เซอร์แทน':'บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง',6000)}}
+const fname=()=>clipName.replace(/\.[^.]+$/,'').replace(/[^\p{L}\p{M}\p{N} _-]/gu,'').trim()||'roto';
+$('out').onclick=()=>{if(playing)stop();ask('ส่งออก','วิดีโอมีเสียงเดิมจากคลิป ใช้เวลาเท่าความยาว '+((outF-inF+1)/fps).toFixed(1)+' วินาที เปิดหน้านี้ค้างไว้จนเสร็จ',[
+  ['วิดีโอ: เส้นบนคลิป',()=>record(true),'go'],['วิดีโอ: เฉพาะเส้น พื้นขาว',()=>record(false),'go'],['ภาพเฟรมนี้ (PNG พื้นใส)',png],
+  ['ไฟล์งาน เก็บไว้วาดต่อ (JSON)',()=>save(new Blob([JSON.stringify(pack())],{type:'application/json'}),fname()+'-lines.json')],['เปิดไฟล์งานกับคลิปนี้',()=>{$('jfile').value='';$('jfile').click()}],['ปิด']])};
+function png(){const h=held(cur),m=base.has(cur)&&showMo;if(h<0&&!m)return say('ยังไม่มีเส้นในเฟรมนี้');paint(tc,h<0?[]:keys.get(h));if(m){if(tool==='pose')pickTool('pen');tc.globalCompositeOperation='destination-over';tc.drawImage(mo,0,0);tc.globalCompositeOperation='source-over'}tint.toBlob(b=>save(b,fname()+'-'+(cur+1)+'.png'))}
+$('jfile').onchange=async e=>{try{const j=JSON.parse(await e.target.files[0].text()),n=x=>{if(typeof x!=='number'||!isFinite(x))throw 0;return x};
+  const m=new Map(j.keys.map(([k,l])=>[n(k),l.map(s=>({t:['pen','fill','erase'].includes(s.t)?s.t:'pen',c:/^#[0-9a-f]{6}$/i.test(s.c)?s.c:'#111111',w:n(s.w),...(s.r?{r:1}:{}),...(s.a?{a:1}:{}),p:s.p.map(q=>[n(q[0])*W/n(j.W),n(q[1])*H/n(j.H),n(q[2])])}))]));
+  if(![6,8,12,24].includes(j.fps))throw 0;keys=m;fps=j.fps;$('fps').value=fps;hist=[];fut=[];count();inF=clamp(n(j.inF),0,total-1);outF=clamp(n(j.outF),inF,total-1);saveInk();go(inF);say('เปิดไฟล์งานแล้ว')}catch{say('ไฟล์งานนี้เปิดไม่ได้')}};
+let ac=null,dest=null;
+async function record(over){
+  if(base.size&&showMo&&!await fillAll())return;
+  if(!window.MediaRecorder||!ink.captureStream)return say('เบราว์เซอร์นี้ส่งออกวิดีโอไม่ได้ ลอง Chrome หรือ Safari รุ่นใหม่',6000);
+  const types=['video/mp4;codecs=avc1.640028,mp4a.40.2','video/mp4;codecs=avc1.42E028,mp4a.40.2','video/mp4;codecs=avc1.640028,opus','video/mp4','video/webm;codecs=vp9,opus','video/webm'],mime=types.find(t=>MediaRecorder.isTypeSupported(t));
+  busy=true;let quit=false;const wasMuted=v.muted,frame=cur;
+  const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');
+  const g=progress('กำลังส่งออก…');
+  let blob=null,rec=null;
+  try{
+    if(!ac){ac=new(window.AudioContext||webkitAudioContext)();dest=ac.createMediaStreamDestination();const s=ac.createMediaElementSource(v);s.connect(dest);s.connect(ac.destination)}
+    await ac.resume();v.muted=false;v.playbackRate=1;want=null;
+    const t0=inF/fps,t1=Math.min((outF+1)/fps,v.duration);
+    const sk=once('seeked',8000);v.currentTime=t0+.001;await sk;
+    const draw=()=>{cur=clamp(Math.floor(v.currentTime*fps+.001),inF,outF);render();x.fillStyle='#fff';x.fillRect(0,0,W,H);if(over){x.globalAlpha=Math.max(.15,$('fade').value/100);x.drawImage(v,0,0,W,H);x.globalAlpha=1;if(hideBg)x.drawImage(mk,0,0)}if(base.size&&showMo){x.globalCompositeOperation=solidMo?'source-over':'multiply';x.drawImage(mo,0,0);x.globalCompositeOperation='source-over'}x.drawImage(ink,0,0)};
+    shown=-2;draw();
+    const ms=new MediaStream([...c.captureStream(30).getVideoTracks(),...dest.stream.getAudioTracks()]),parts=[];
+    rec=new MediaRecorder(ms,{mimeType:mime,videoBitsPerSecond:8e6});rec.ondataavailable=e=>e.data.size&&parts.push(e.data);
+    const done=new Promise(r=>rec.onstop=r);await v.play();rec.start(500);
+    let last=v.currentTime,lt=performance.now();
+    await new Promise((r,j)=>{const f=()=>{if(quit=g.quit)return r();if(v.ended||v.currentTime>=t1)return r();const n=performance.now();if(v.currentTime!==last){last=v.currentTime;lt=n}else if(n-lt>8000)return j(Error('stall'));if(v.paused)v.play().catch(()=>{});draw();g.set((v.currentTime-t0)/(t1-t0));requestAnimationFrame(f)};f()});
+    v.pause();rec.stop();await done;ms.getVideoTracks()[0].stop();if(!quit)blob=new Blob(parts,{type:rec.mimeType||mime});
+  }catch(e){console.error(e);quit=true;if(rec&&rec.state!=='inactive')rec.stop();setTimeout(()=>say('ส่งออกไม่สำเร็จ ลองอีกครั้งโดยเปิดหน้านี้ค้างไว้',6000),0)}
+  v.pause();v.muted=wasMuted;busy=false;g.end();go(frame);
+  if(blob?.size){const ext=/mp4/.test(blob.type)?'mp4':'webm',n=fname()+(over?'-draw.':'-lines.')+ext;window.__last=blob;ask('วิดีโอพร้อมแล้ว',(blob.size/1048576).toFixed(1)+' MB · '+ext.toUpperCase(),[['บันทึกไฟล์',()=>save(blob,n),'go'],['ปิด']])}}
+
+// ---------- start
+pickTool('pen');pickCol(COL[0]);v.addEventListener('error',()=>{});new MutationObserver(drawStrip).observe(document.documentElement,{attributes:true});matchMedia('(prefers-color-scheme:dark)').addEventListener('change',drawStrip);
+(async()=>{const c=await get('clip'),s=await get('ink');
+  try{if(c?.blob){await load(c.blob,c.name,s);hint();if(keys.size)say('เปิดงานที่ค้างไว้ให้แล้ว');return}}catch(e){console.error(e)}
+  try{await sample(s)}catch(e){console.error(e);say('กด "เปิดคลิป" เพื่อเริ่มวาด',1e9)}})();
+}
+</script></body></html>

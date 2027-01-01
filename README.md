@@ -11,6 +11,17 @@
 - ปากกาดูดเข้าหาขอบตัว มีลงเส้นและเงาโทนอัตโนมัติ
 - บันทึกเป็น PNG
 
+## โต๊ะลอกวิดีโอ (`video/`)
+
+เปิดที่ `/video/` ใส่คลิปแล้วทำเป็นลายเส้นพร้อมเสียงเดิม
+
+- วาดทับทีละเฟรม หรือให้ร่างเส้นจากภาพอัตโนมัติ
+- วงตัวละครครั้งเดียว ระบบตามตัวแล้วลบเส้นฉากออกทุกเฟรม
+- ให้หุ่นจากโต๊ะลอกมังงะขยับตามคนในคลิป ใช้ตู้เสื้อผ้าและตัวละครชุดเดียวกัน ลากแก้ท่าได้
+- ส่งออกเป็นวิดีโอ หรือ PNG
+
+คลิปประมวลผลในเบราว์เซอร์ทั้งหมด ไม่ได้ส่งขึ้นเซิร์ฟเวอร์ ตัวจับท่าโหลดราว 18 MB เมื่อกดใช้ครั้งแรก
+
 ## เปิดใช้
 
 เป็นเว็บสแตติกล้วน ไม่ต้อง build เปิดผ่านเว็บเซิร์ฟเวอร์ใดก็ได้ เช่น
@@ -29,8 +40,12 @@ python3 -m http.server
 | `models.js` | หุ่นสำรองระหว่างโหลด และท่าสำเร็จรูป |
 | `model-*.js` | ตัวละครและหุ่นเปล่า โหลดเมื่อเลือก |
 | `hair-*.js` | ทรงผม โหลดเมื่อเลือก |
+| `video/index.html` | โต๊ะลอกวิดีโอ เรียกหุ่นจาก `index.html` ผ่าน iframe (ส่วน bridge ท้ายไฟล์) |
+| `video/sample.mp4` | คลิปตัวอย่าง |
+| `video/pose/` | ตัวจับท่า MediaPipe Pose (ไฟล์ `.json` คือไฟล์ไบนารีเดิมเข้ารหัส base64) |
 
 ## เครดิต
 
 - หน้า ผม และชายฮู้ด: โมเดลตัวอย่าง VRoid Studio รุ่นเบต้า โดย pixiv VRoid Project, CC0 1.0 ([ข้อมูล](https://vroid.pixiv.help/hc/en-us/articles/4402614652569-Do-VRoid-Studio-s-sample-models-come-with-conditions-of-use))
 - ตัวหุ่นและท่าบางส่วน: Universal Base Characters และ Universal Animation Library โดย [Quaternius](https://quaternius.com), CC0 1.0
+- ตัวจับท่า: [MediaPipe Pose](https://github.com/google-ai-edge/mediapipe) โดย Google, Apache License 2.0 (`video/pose/LICENSE`)
